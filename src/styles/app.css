@@ -1,0 +1,131 @@
+/*
+ * Fynn Fit styles: Tailwind CSS on top of the Fynn suite's design tokens.
+ * Colours are CSS variables, so every utility follows light and dark mode.
+ * The suite's shell and shared components (tab bar, pages, sheets, grouped
+ * lists, buttons) sit in the base and components layers; screens use
+ * Tailwind utilities.
+ */
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css' layer(base);
+@import './components.css' layer(components);
+@import './shared.css' layer(components);
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-separator: var(--separator);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-tint: var(--tint);
+  --color-tint-text: var(--tint-text);
+  --color-tint-soft: var(--tint-soft);
+  --color-on-tint: var(--on-tint);
+  --color-danger: var(--danger-text);
+  --color-danger-soft: var(--danger-soft);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-critical: var(--critical);
+  --color-erg: var(--erg);
+  --color-cal: var(--cal);
+  --color-home: var(--home);
+  --color-club: var(--club);
+  --color-run: var(--run);
+  --color-other: var(--other);
+  --color-slot: var(--slot);
+  --radius-card: var(--radius-card);
+  --radius-control: var(--radius-control);
+  --font-sans: var(--font);
+  --font-rounded: var(--font-rounded);
+  --shadow-card: var(--shadow-card);
+  --shadow-float: var(--shadow-float);
+}
+
+@layer components {
+  .tab-screen {
+    position: absolute;
+    inset: 0;
+  }
+
+  .boot {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--text-2);
+  }
+
+  /* Timeline rail on the Today screen */
+  .rail {
+    position: relative;
+    padding-left: 58px;
+  }
+  .rail::before {
+    content: '';
+    position: absolute;
+    left: 47px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--separator);
+  }
+  .rail__time {
+    position: absolute;
+    left: -58px;
+    width: 42px;
+    text-align: right;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-3);
+    top: 12px;
+  }
+  .rail__dot {
+    position: absolute;
+    left: -15px;
+    top: 15px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+    box-sizing: content-box;
+  }
+
+  /* Open-slot card: dashed outline */
+  .slot-card {
+    border: 1.5px dashed color-mix(in srgb, var(--slot) 70%, transparent);
+    background: color-mix(in srgb, var(--slot) 7%, transparent);
+  }
+
+  /* Big timer digits in the player */
+  .timer-digits {
+    font-family: var(--font-rounded);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    letter-spacing: -1px;
+  }
+
+  .progress-ring circle {
+    transition: stroke-dashoffset 0.25s linear;
+  }
+
+  /* Icon buttons next to a main button keep their own width. */
+  .btn-row > .btn--inline {
+    flex: none;
+    padding: 0 16px;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

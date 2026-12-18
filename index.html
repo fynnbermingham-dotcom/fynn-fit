@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fynn Fit</title>
+    <meta name="description" content="Plans erg, calisthenics and home workouts around your calendar." />
+
+    <!-- iPhone Home Screen web app -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Fynn Fit" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+
+    <script>
+      (function () {
+        // Back from Google's sign-in page: keep the answer for the app and
+        // clean the address before the router reads it.
+        try {
+          var hash = window.location.hash;
+          if (hash && /(^#|&)(access_token|error)=/.test(hash) && /(^#|&)state=/.test(hash)) {
+            sessionStorage.setItem('fynnfit.oauth.return', hash);
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        } catch (error) {
+          /* storage unavailable */
+        }
+        // Apply the saved theme before the first paint to avoid a flash.
+        try {
+          var theme = localStorage.getItem('fynnfit.theme');
+          if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+        } catch (error) {
+          /* follow the system theme */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Fynn Fit needs JavaScript to run.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
