@@ -25,6 +25,11 @@ the Fynn apps: same look as the Fynn food and spending tracker.
   (intervals in the description, reminder, done mark, kcal for the suite).
   Demo calendar mode works without any setup.
 
+**Fynn food tracker** lives in [`fynn/`](fynn/) and is published on the same
+GitHub Pages site at `/fynn-fit/fynn/` (the workflow builds both apps). Its
+quick-add page for the Claude Home Screen widget is `/fynn-fit/fynn/quick.html`.
+The two apps have separate service workers; Fynn Fit's skips `/fynn/`.
+
 No AI service and no API key: all recommendations are rule-based and run on
 the device. Data stays on the device (IndexedDB).
 

@@ -46,6 +46,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         navigateFallback: 'index.html',
+        // Fynn lives at ./fynn/ on the same site and has its own service worker.
+        navigateFallbackDenylist: [/\/fynn\//],
         cleanupOutdatedCaches: true,
       },
     }),

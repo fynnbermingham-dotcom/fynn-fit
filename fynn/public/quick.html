@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Fynn quick add</title>
+<!--
+  Quick add for the Fynn widget. The widget in the Claude app opens this page
+  in Safari. Safari cannot write into the Fynn Home Screen app's data, so this
+  page only copies a ready meal code (format meal/1, see docs/meal-import.md)
+  that henk pastes in Fynn: Today > From Claude > Paste meal code.
+  This page is excluded from the service worker's navigation fallback.
+-->
+<style>
+  :root { color-scheme: light dark; --bg:#f2f2f7; --surface:#fff; --text:#0b0b0f; --text-2:#5c5c63; --tint:#6a4ce2; --tint-text:#5a3dd0; --tint-soft:rgba(106,76,226,.12); --good:#1e7b34; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#000; --surface:#1c1c1e; --text:#f5f5f7; --text-2:#a1a1a6; --tint:#8b73f0; --tint-text:#a896ff; --tint-soft:rgba(139,115,240,.2); --good:#4cd964; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.4 -apple-system, system-ui, sans-serif; padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  h1 { font-size:34px; margin:8px 4px 4px; letter-spacing:-.5px; }
+  .sub { color:var(--text-2); margin:0 4px 20px; font-size:15px; }
+  .card { background:var(--surface); border-radius:16px; padding:16px; margin-bottom:12px; display:flex; align-items:center; gap:12px; }
+  .emoji { font-size:32px; width:44px; text-align:center; }
+  .info { flex:1; min-width:0; }
+  .name { font-weight:600; }
+  .meta { color:var(--text-2); font-size:15px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:10px 16px; background:var(--tint); color:#fff; min-width:92px; min-height:44px; }
+  button.done { background:var(--tint-soft); color:var(--tint-text); }
+  .steps { background:var(--surface); border-radius:16px; padding:16px 16px 16px 36px; margin-top:20px; color:var(--text-2); font-size:15px; }
+  .steps li { margin:4px 0; }
+  .ok { color:var(--good); font-weight:600; min-height:22px; margin:12px 4px 0; }
+  textarea { width:100%; height:120px; margin-top:12px; font:13px ui-monospace, monospace; border-radius:12px; padding:8px; display:none; }
+</style>
+</head>
+<body>
+<h1 id="title">Quick add</h1>
+<p class="sub" id="sub">Copy a code, then paste it in the Fynn app.</p>
+<div id="list"></div>
+<p class="ok" id="ok" role="status"></p>
+<textarea id="fallback" readonly aria-label="Meal code"></textarea>
+<ol class="steps">
+  <li>Tap <strong>Copy</strong>.</li>
+  <li>Go to your Home Screen and open the <strong>Fynn</strong> app (not this page).</li>
+  <li>Tap <strong>From Claude</strong> &gt; <strong>Paste meal code</strong>, check it and log it.</li>
+</ol>
+<script>
+// Per-portion nutrients. Weetabix: UK pack values per 100 g (362 kcal, 12 g protein,
+// 69 g carbs, 4.4 g sugars, 10 g fibre, 2 g fat, 0.6 g sat fat, 0.28 g salt), 1 biscuit = 18.75 g.
+// Milk: Dutch semi-skimmed (halfvolle melk) per 100 ml: 46 kcal, 3.5 protein, 4.7 carbs/sugars, 1.5 fat, 1.0 sat, 0.1 salt.
+function n(e, p, c, s, f, fat, sat, salt) {
+  return [["energy",e,"kcal"],["protein",p,"g"],["carbs",c,"g"],["sugars",s,"g"],["fiber",f,"g"],["fat",fat,"g"],["saturatedFat",sat,"g"],["salt",salt,"g"]]
+    .map(function (x) { return { id: x[0], name: "", amount: x[1], unit: x[2] }; });
+}
+var MEALS = {
+  breakfast: {
+    title: "Breakfast", sub: "Your usual breakfast.",
+    options: [{
+      emoji: "🥣", name: "Weetabix and milk", meta: "4 Weetabix, 250 ml semi-skimmed milk · 387 kcal",
+      code: { fynn: "meal/1", meal_name: "Weetabix and milk", meal: "breakfast", save_as_meal: true, items: [
+        { name: "Weetabix", portion_description: "4 biscuits (75 g)", amount: 75, unit: "g", confidence: "high", nutrients: n(272, 9, 51.8, 3.3, 7.5, 1.5, 0.5, 0.21) },
+        { name: "Semi-skimmed milk", portion_description: "250 ml", amount: 250, unit: "ml", confidence: "high", nutrients: n(115, 8.8, 11.8, 11.8, 0, 3.8, 2.5, 0.25) }
+      ] }
+    }]
+  },
+  snack: {
+    title: "Snack", sub: "Pick a snack to add.",
+    options: [
+      { emoji: "🍌", name: "Banana", meta: "1 medium (120 g) · 107 kcal", code: one("Banana", "1 medium (120 g)", 120, "g", n(107, 1.3, 23.3, 14.7, 3.1, 0.4, 0.1, 0)) },
+      { emoji: "🍎", name: "Apple", meta: "1 medium (150 g) · 78 kcal", code: one("Apple", "1 medium (150 g)", 150, "g", n(78, 0.4, 17.4, 15.6, 3.6, 0.3, 0, 0)) },
+      { emoji: "🥜", name: "Mixed nuts", meta: "1 handful (30 g) · 185 kcal", code: one("Mixed nuts", "1 handful (30 g)", 30, "g", n(185, 6, 4.2, 1.2, 2.1, 16, 2, 0)) },
+      { emoji: "🥛", name: "Yoghurt", meta: "1 bowl (150 g) semi-skimmed · 72 kcal", code: one("Yoghurt", "1 bowl (150 g)", 150, "g", n(72, 6.3, 6.3, 6.3, 0, 2.3, 1.5, 0.2)) },
+      { emoji: "🧇", name: "Stroopwafel", meta: "1 piece (30 g) · 135 kcal", code: one("Stroopwafel", "1 piece (30 g)", 30, "g", n(135, 1, 19.5, 11.4, 0.5, 5.7, 2.7, 0.1)) }
+    ]
+  }
+};
+function one(name, portion, amount, unit, nutrients) {
+  return { fynn: "meal/1", meal_name: name, meal: "snacks", save_as_meal: true, items: [{ name: name, portion_description: portion, amount: amount, unit: unit, confidence: "medium", nutrients: nutrients }] };
+}
+var key = new URLSearchParams(location.search).get("m");
+var meal = MEALS[key] || MEALS.snack;
+document.getElementById("title").textContent = meal.title;
+document.getElementById("sub").textContent = meal.sub;
+document.title = "Fynn · " + meal.title;
+var list = document.getElementById("list"), ok = document.getElementById("ok"), fb = document.getElementById("fallback");
+meal.options.forEach(function (o) {
+  var card = document.createElement("div"); card.className = "card";
+  card.innerHTML = '<div class="emoji" aria-hidden="true"></div><div class="info"><div class="name"></div><div class="meta"></div></div><button type="button">Copy</button>';
+  card.querySelector(".emoji").textContent = o.emoji;
+  card.querySelector(".name").textContent = o.name;
+  card.querySelector(".meta").textContent = o.meta;
+  var b = card.querySelector("button");
+  b.setAttribute("aria-label", "Copy code for " + o.name);
+  b.addEventListener("click", function () {
+    var text = JSON.stringify(o.code, null, 1);
+    list.querySelectorAll("button").forEach(function (x) { x.className = ""; x.textContent = "Copy"; });
+    function done() { b.className = "done"; b.textContent = "Copied"; ok.textContent = o.name + " copied. Now open the Fynn app and paste it."; fb.style.display = "none"; }
+    function manual() { fb.value = text; fb.style.display = "block"; fb.focus(); fb.select(); ok.textContent = "Copy did not work. Select the code below and copy it."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, manual); else manual();
+  });
+  list.appendChild(card);
+});
+</script>
+</body>
+</html>
