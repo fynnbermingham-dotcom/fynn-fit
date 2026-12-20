@@ -23,9 +23,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            fynn/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Fynn (food and spending tracker) is served from the same site at /fynn/.
+      - run: npm ci
+        working-directory: fynn
+      - run: npm test
+        working-directory: fynn
+      - run: npm run build
+        working-directory: fynn
+      - run: cp -r fynn/dist dist/fynn
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
