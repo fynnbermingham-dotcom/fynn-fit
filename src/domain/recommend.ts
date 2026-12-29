@@ -4,7 +4,7 @@
  * calendar, and returns the best time for the plan session.
  */
 import { addDays, atTime, dateOfMs, minutesOfDay, parseHHMM, todayISO } from './dates';
-import { planDay, shortQualitySession, strengthEasySession, type DayPlan, type PlanInputs } from './plan';
+import { changeText, planDay, shortQualitySession, strengthEasySession, type DayPlan, type PlanInputs } from './plan';
 import { findFreeSlots, mealTooClose, placeInSlot, type Interval } from './slots';
 import type {
   ClassifiedEvent,
@@ -170,7 +170,8 @@ export function recommendDay(inputs: RecommendInputs, date: ISODate): DayRecomme
   if (needsPlanSession && plan.template) {
     const reasons = [
       plan.role === 'quality' ? 'Your quality day in the plan' : 'Your strength + easy day in the plan',
-      ...plan.notes.filter((note) => note.rule === 'readiness' || note.rule === 'hard-sunday' || note.rule === 'test-due').map((note) => note.text),
+      ...plan.notes.filter((note) => note.rule === 'readiness' || note.rule === 'test-due').map((note) => note.text),
+      ...(plan.change && !plan.change.kept ? [changeText(plan.change, date, today)] : []),
     ];
     let options = placePlanSession(inputs, plan.template, slots, dayEvents, reasons);
     if (options.length === 0 && plan.template.plan?.role !== 'readiness-easy') {

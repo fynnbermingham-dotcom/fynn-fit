@@ -2,7 +2,8 @@
  * Rough energy use, so a nutrition tracker can add it to the day later.
  * MET × body weight (kg) × hours. These are estimates.
  */
-import type { Feel, Intensity, Modality } from './types';
+import { isPlausibleSplit, splitFromTime, wattsFromSplit } from './paces';
+import type { CompletedSession, Feel, Intensity, Modality } from './types';
 
 const MET: Record<Modality, Record<Intensity, number>> = {
   erg: { recovery: 4.8, easy: 6, moderate: 7, hard: 8.5, max: 12 },
@@ -37,4 +38,25 @@ export function estimateRunKcal(meters: number, weightKg: number): number {
 export function estimateKcal(modality: Modality, intensity: Intensity, minutes: number, weightKg: number): number {
   const met = MET[modality][intensity];
   return Math.max(0, Math.round(met * weightKg * (minutes / 60)));
+}
+
+/**
+ * Rowing with a known power. Concept2's formula (4 × 0.8604 kcal per watt-hour
+ * plus a fixed 300 kcal an hour), with the fixed part scaled to body weight.
+ */
+export function estimateRowingKcal(watts: number, seconds: number, weightKg: number): number {
+  return Math.max(0, Math.round(((3.43 * watts + 3.78 * weightKg) * seconds) / 3600));
+}
+
+/** Energy for one session: from the real pace when it is known, otherwise from the MET table. */
+export function sessionKcal(session: Pick<CompletedSession, 'modality' | 'intensity' | 'durationMin' | 'run' | 'erg'>, weightKg: number): number {
+  if (session.modality === 'run' && session.run?.meters) return estimateRunKcal(session.run.meters, weightKg);
+  const minutes = Math.max(1, Math.round(session.durationMin));
+  const { meters, timeSec } = session.erg ?? {};
+  const split = meters && timeSec ? splitFromTime(timeSec, meters) : 0;
+  if (!timeSec || !isPlausibleSplit(split)) return estimateKcal(session.modality, session.intensity, minutes, weightKg);
+  const rowed = estimateRowingKcal(wattsFromSplit(split), timeSec, weightKg);
+  // What is left is strength work, or the easy strokes and breaks around the row.
+  const restMin = Math.max(0, minutes - timeSec / 60);
+  return rowed + estimateKcal(session.modality, session.modality === 'erg' ? 'easy' : session.intensity, restMin < 1 ? 0 : restMin, weightKg);
 }

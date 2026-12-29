@@ -5,14 +5,15 @@
 import { create } from 'zustand';
 import { DEMO_CALENDARS } from '@/data/demoCalendar';
 import { sampleHistory } from '@/data/sampleHistory';
-import { estimateKcal, estimateRunKcal } from '@/domain/calories';
+import { findPattern, paceShift, plannedWork, votesFor } from '@/domain/adapt';
+import { sessionKcal } from '@/domain/calories';
 import { classifyEvents } from '@/domain/classify';
 import { addDays, dateOfMs, formatHHMM, minutesOfDay, startOfWeek, todayISO, weekdayName } from '@/domain/dates';
 import { defaultPreferences, normalizePreferences } from '@/domain/defaults';
 import { newId } from '@/domain/ids';
 import { LOG_REMINDER_MIN, logReminderTargets } from '@/domain/logReminder';
 import { twoKSplitFromTest } from '@/domain/paces';
-import { currentTwoKSplit } from '@/domain/plan';
+import { currentTwoKSplit, latestTest, planSessionById, trainingSplit } from '@/domain/plan';
 import type {
   CalendarEvent,
   CalendarInfo,
@@ -25,6 +26,8 @@ import type {
   ISODate,
   Modality,
   RunResult,
+  PlanChange,
+  PlannedWork,
   PlanRole,
   Progression,
   Readiness,
@@ -77,6 +80,7 @@ export interface LogInput {
   templateId?: string;
   scheduledId?: string;
   planRole?: PlanRole;
+  plan?: PlannedWork;
   erg?: ErgResult;
   run?: RunResult;
   exercises?: ExerciseResult[];
@@ -84,15 +88,11 @@ export interface LogInput {
   source: CompletedSession['source'];
 }
 
-/** Runs with a distance use the per-km estimate; everything else the MET table. */
-function sessionKcal(session: Pick<CompletedSession, 'modality' | 'intensity' | 'durationMin' | 'run'>, weightKg: number): number {
-  if (session.modality === 'run' && session.run?.meters) return estimateRunKcal(session.run.meters, weightKg);
-  return estimateKcal(session.modality, session.intensity, Math.max(1, Math.round(session.durationMin)), weightKg);
-}
-
 export interface LogOutcome {
   session: CompletedSession;
   test?: TestResult;
+  /** Set when this session changed the paces or the next hard erg for good. */
+  change?: PlanChange;
 }
 
 export interface ScheduleInput {
@@ -136,7 +136,13 @@ interface AppState {
   syncLogReminders(): Promise<void>;
   setLogReminder(on: boolean): Promise<void>;
   logSession(input: LogInput): Promise<LogOutcome>;
-  updateSession(session: CompletedSession): Promise<void>;
+  updateSession(session: CompletedSession): Promise<PlanChange | undefined>;
+  /** Keep the original workout on a day, or go back to the adapted one. */
+  keepOriginal(date: ISODate, keep: boolean): Promise<void>;
+  /** Take back a change to the paces, or make it after all. */
+  undoChange(id: string, undone: boolean): Promise<void>;
+  /** Puts the plan's current workout in a planned session and in its calendar event. */
+  replaceTemplate(id: string, template: WorkoutTemplate): Promise<void>;
   deleteSession(id: string): Promise<void>;
   setReadiness(date: ISODate, change: Partial<Pick<Readiness, 'poorSleep' | 'ill' | 'asthma'>>): Promise<void>;
   addTest(input: { date: ISODate; kind: TestKind; timeSec: number; meters: number; sessionId?: string }): Promise<TestResult>;
@@ -171,6 +177,29 @@ function baselineTest(today: ISODate): TestResult {
   return { id: newId('t'), date: today, kind: '2k', timeSec: 471, meters: 2000, twoKSplitSec: 471 / 4 };
 }
 
+/**
+ * Sessions from before version 2.1 have no plan to compare with, and energy
+ * from the table even when the pace is known. Fill in both once.
+ */
+function withPlans(data: Pick<AppData, 'sessions' | 'scheduled' | 'tests' | 'progression'>, weightKg: number): CompletedSession[] {
+  return data.sessions.map((session) => {
+    if (session.demo || session.plan) return session;
+    const known = data.tests.filter((test) => test.date <= session.date);
+    const split = currentTwoKSplit(known.length ? known : data.tests);
+    const template =
+      data.scheduled.find((item) => item.id === session.scheduledId)?.template ??
+      (session.templateId ? planSessionById(session.templateId, data.progression, split) : undefined);
+    const plan = template ? plannedWork(template, split) : undefined;
+    const next = plan
+      ? // The feel of an old strength session was about the whole session, not about its easy row.
+        { ...session, plan: { ...plan, counts: plan.counts && session.modality === 'erg' } }
+      : session;
+    return session.modality === 'erg' && session.erg?.meters && session.erg.timeSec ? { ...next, kcal: sessionKcal(session, weightKg) } : next;
+  });
+}
+
+const isBeforeAdapt = (rawPrefs: unknown): boolean => typeof rawPrefs === 'object' && rawPrefs !== null && !('adapt' in rawPrefs);
+
 export const useApp = create<AppState>()((set, get) => {
   const demoProvider = new DemoCalendarProvider({
     list: () => get().demoEvents,
@@ -189,7 +218,7 @@ export const useApp = create<AppState>()((set, get) => {
   let remindersBusy = false;
 
   const provider = (): CalendarProvider => (get().prefs.calendar.mode === 'google' ? googleProvider : demoProvider);
-  const split = () => currentTwoKSplit(get().tests);
+  const split = () => trainingSplit(get().prefs, get().tests);
 
   const saveScheduled = async (item: ScheduledWorkout) => {
     set((state) => ({ scheduled: [...state.scheduled.filter((entry) => entry.id !== item.id), item].sort((a, b) => a.startMs - b.startMs) }));
@@ -243,6 +272,37 @@ export const useApp = create<AppState>()((set, get) => {
     await store.setSingleton('prefs', prefs);
   };
 
+  /** Rewrites the calendar event of a workout that changed. Tried again at the next refresh when it fails. */
+  const updateStaleEvent = async (item: ScheduledWorkout) => {
+    const { prefs } = get();
+    if (!item.calendar || (prefs.calendar.mode === 'google' && !loadToken())) return;
+    const { title, description, app } = eventDraft(item, prefs, split());
+    try {
+      const event = await provider().updateEvent(item.calendar.calendarId, item.calendar.eventId, { title, description, app });
+      putEventInView(event, item.calendar.eventId);
+    } catch (error) {
+      // Deleted in the calendar by hand: nothing left to update.
+      if (!(error instanceof GoogleApiError && (error.status === 404 || error.status === 410))) {
+        handleCalendarError(error, true);
+        return;
+      }
+    }
+    const latest = get().scheduled.find((entry) => entry.id === item.id);
+    if (latest && latest.template.id === item.template.id) await saveScheduled({ ...latest, eventStale: undefined });
+  };
+
+  /** Looks whether rows keep going the same way, and stores the change when they do. */
+  const followRows = async (): Promise<PlanChange | undefined> => {
+    const { prefs, sessions, tests } = get();
+    const test = latestTest(tests);
+    const today = todayISO();
+    const pattern = findPattern(votesFor(sessions, prefs.adapt, test), today, paceShift(prefs.adapt, test));
+    if (!pattern || pattern.suggest === 'test') return undefined;
+    const change: PlanChange = { id: newId('c'), at: nowIso(), date: today, ...pattern };
+    await persistPrefs({ ...prefs, adapt: { ...prefs.adapt, changes: [...prefs.adapt.changes, change] } });
+    return change;
+  };
+
   return {
     ready: false,
     storeKind: 'memory',
@@ -267,6 +327,11 @@ export const useApp = create<AppState>()((set, get) => {
       const tests = data.tests.length > 0 ? data.tests : [baselineTest(today)];
       if (data.tests.length === 0) await store.put('tests', tests);
       if (firstRun) await store.setSingleton('prefs', prefs);
+      if (isBeforeAdapt(data.prefs)) {
+        data.sessions = withPlans({ ...data, tests, progression: data.progression ?? {} }, prefs.athlete.weightKg);
+        await store.put('sessions', data.sessions);
+        await store.setSingleton('prefs', prefs);
+      }
       const cache = data.calendarCache;
       set({
         ready: true,
@@ -451,6 +516,8 @@ export const useApp = create<AppState>()((set, get) => {
       if (prefs.calendar.mode === 'google' && !loadToken()) return 0;
       const today = todayISO();
       const waiting = scheduled.filter((item) => item.status === 'planned' && item.date >= today && (!item.calendar || item.calendar.source !== prefs.calendar.mode));
+      const stale = scheduled.filter((item) => item.eventStale && item.status === 'planned' && item.calendar?.source === prefs.calendar.mode);
+      for (const item of stale) await updateStaleEvent(item);
       let pushed = 0;
       for (const item of waiting) {
         const { calendar: _old, ...rest } = item;
@@ -549,6 +616,7 @@ export const useApp = create<AppState>()((set, get) => {
         templateId: input.templateId,
         scheduledId: input.scheduledId,
         planRole: input.planRole,
+        plan: input.plan,
         erg: input.erg,
         run: input.run,
         exercises: input.exercises,
@@ -579,13 +647,37 @@ export const useApp = create<AppState>()((set, get) => {
           }
         }
       }
-      return { session, test };
+      return { session, test, change: await followRows() };
     },
 
     async updateSession(session) {
       const next = { ...session, kcal: sessionKcal(session, get().prefs.athlete.weightKg) };
       set((state) => ({ sessions: state.sessions.map((item) => (item.id === next.id ? next : item)) }));
       await store.put('sessions', [next]);
+      return followRows();
+    },
+
+    async keepOriginal(date, keep) {
+      const { prefs } = get();
+      const others = prefs.adapt.keep.filter((item) => item !== date);
+      await persistPrefs({ ...prefs, adapt: { ...prefs.adapt, keep: keep ? [...others, date] : others } });
+    },
+
+    async undoChange(id, undone) {
+      const { prefs } = get();
+      const changes = prefs.adapt.changes.map((change) => (change.id === id ? { ...change, undone } : change));
+      await persistPrefs({ ...prefs, adapt: { ...prefs.adapt, changes } });
+    },
+
+    async replaceTemplate(id, template) {
+      const current = get().scheduled.find((item) => item.id === id);
+      if (!current || current.status !== 'planned') return;
+      const { prefs } = get();
+      // The time stays: the event may have been moved in the calendar itself.
+      const next: ScheduledWorkout = { ...current, template, updatedAt: nowIso() };
+      if (current.calendar) next.eventStale = true;
+      await saveScheduled(next);
+      if (next.calendar?.source === prefs.calendar.mode) await updateStaleEvent(next);
     },
 
     async deleteSession(id) {
@@ -661,14 +753,15 @@ export const useApp = create<AppState>()((set, get) => {
 
     async importData(data) {
       const prefs = normalizePreferences(data.prefs);
-      const clean: AppData = { ...data, prefs, calendarCache: undefined };
+      const sessions = isBeforeAdapt(data.prefs) ? withPlans(data, prefs.athlete.weightKg) : data.sessions;
+      const clean: AppData = { ...data, sessions, prefs, calendarCache: undefined };
       await store.replaceAll(clean);
       set({
         prefs,
         progression: data.progression ?? {},
         customWorkouts: data.customWorkouts,
         scheduled: data.scheduled,
-        sessions: data.sessions.sort((a, b) => b.startedAtMs - a.startedAtMs),
+        sessions: sessions.sort((a, b) => b.startedAtMs - a.startedAtMs),
         tests: data.tests.length ? data.tests : [baselineTest(todayISO())],
         readiness: data.readiness,
         demoEvents: data.demoEvents,

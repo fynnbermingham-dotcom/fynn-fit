@@ -3,23 +3,25 @@
  * timer, for anything done elsewhere, or to edit an earlier entry.
  */
 import { useMemo, useState } from 'react';
+import { isShort, judge, lengthRatio, plannedWork } from '@/domain/adapt';
 import { intensityFromFeel } from '@/domain/calories';
 import { atTime, dateOfMs, formatHHMM, isISODate, minutesOfDay, todayISO } from '@/domain/dates';
-import { formatSplit, splitFromTime, twoKSplitFromTest, wattsFromSplit, zonePace, formatPaceRange } from '@/domain/paces';
-import type { Feel, ISODate, Modality, TestKind, WorkoutTemplate } from '@/domain/types';
-import { plannedDistance } from '@/domain/workout';
+import { formatSplit, isPlausibleSplit, splitFromTime, twoKSplitFromTest, wattsFromSplit, zonePace, formatPaceRange } from '@/domain/paces';
+import { planDay } from '@/domain/plan';
+import type { ErgResult, Feel, ISODate, Modality, PlanChange, StopReason, TestKind, WorkoutTemplate } from '@/domain/types';
 import { formatRunPace, runPaceSecPerKm } from '@/domain/stats';
 import { haptic } from '@/services/haptics';
 import type { PlayerResult } from '@/state/player';
 import { navigate } from '@/state/router';
-import { useTwoKSplit } from '@/state/selectors';
+import { useRecommendInputs, useTrainingSplit, useTwoKSplit } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { toast } from '@/state/toast';
-import { FieldRow, Group, NumberField, Segmented, Stepper } from '@/ui/controls';
-import { ClockField, FeelPicker, RpePicker } from '@/ui/fields';
+import { FieldRow, Group, NumberField, Row, Segmented, Stepper, Switch } from '@/ui/controls';
+import { ChoicePicker, ClockField, FeelPicker, RpePicker } from '@/ui/fields';
 import { MODALITY_SHORT } from '@/ui/format';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/overlay';
+import { liveResult, STOP_LABEL, VERDICT_LABEL } from '@/ui/result';
 
 /** The name of a workout logged without one. */
 const DEFAULT_TITLE: Record<Modality, string> = {
@@ -33,12 +35,19 @@ const DEFAULT_TITLE: Record<Modality, string> = {
 
 const MODALITY_OPTIONS = (['erg', 'calisthenics', 'club', 'other'] as const).map((value) => ({ value, label: MODALITY_SHORT[value] }));
 
+const STOP_OPTIONS = (['time', 'hard', 'unwell'] as const).map((value) => ({ value, label: STOP_LABEL[value] }));
+
 export interface LogSheetProps {
   template?: WorkoutTemplate;
   scheduledId?: string;
   result?: PlayerResult;
   date?: ISODate;
   sessionId?: string;
+}
+
+function changeToast(change: PlanChange): string {
+  if (change.pace) return `Every pace is now 1 second ${change.pace < 0 ? 'faster' : 'slower'}.`;
+  return change.shorter ? 'The next hard erg gets shorter.' : '';
 }
 
 function testKindOf(template: WorkoutTemplate | undefined): TestKind | undefined {
@@ -53,6 +62,8 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
   const logSession = useApp((state) => state.logSession);
   const updateSession = useApp((state) => state.updateSession);
   const split = useTwoKSplit();
+  const trainingSplit = useTrainingSplit();
+  const planInputs = useRecommendInputs();
   const template = result?.template ?? givenTemplate ?? scheduled?.template;
   const today = todayISO(nowMs);
 
@@ -76,10 +87,13 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
   const [feel, setFeel] = useState<Feel | undefined>(existing?.feel);
   const [rpe, setRpe] = useState<number | undefined>(existing?.rpe);
   const [notes, setNotes] = useState(existing?.notes ?? '');
-  const planned = template ? plannedDistance(template) : 0;
-  const [meters, setMeters] = useState<number | undefined>(existing?.erg?.meters ?? (planned > 0 ? planned : undefined));
+  const [meters, setMeters] = useState<number | undefined>(existing?.erg?.meters);
   const [ergTime, setErgTime] = useState<number | undefined>(existing?.erg?.timeSec);
   const [rate, setRate] = useState<number | undefined>(existing?.erg?.rate);
+  const [hardSplit, setHardSplit] = useState<number | undefined>(existing?.erg?.hardSplitSec);
+  const [pieces, setPieces] = useState<number | undefined>(existing?.erg?.piecesDone);
+  const [stop, setStop] = useState<StopReason | undefined>(existing?.erg?.stop);
+  const [asPlanned, setAsPlanned] = useState(!existing);
   const testKind = existing?.test?.kind ?? testKindOf(template);
   const [testTime, setTestTime] = useState<number | undefined>(existing?.test?.timeSec ?? (testKind === '30min' ? 1800 : undefined));
   const [testMeters, setTestMeters] = useState<number | undefined>(existing?.test?.meters ?? (testKind === '2k' ? 2000 : undefined));
@@ -87,9 +101,7 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
   const [runTime, setRunTime] = useState<number | undefined>(existing?.run?.timeSec);
   const [busy, setBusy] = useState(false);
 
-  const modalities = template?.modalities ?? existing?.modalities ?? [modality];
   const isRun = modality === 'run';
-  const showErg = !isRun && (modality === 'erg' || modalities.includes('erg'));
   const runMeters = runKm && runKm > 0 ? Math.round(runKm * 1000) : undefined;
   const runPace = runPaceSecPerKm(runMeters, runTime);
   const changeRunTime = (value: number | undefined) => {
@@ -98,33 +110,59 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
     if (value && value > 0) setDuration(Math.max(1, Math.round(value / 60)));
   };
   const averageSplit = meters && ergTime ? splitFromTime(ergTime, meters) : undefined;
+
+  // Typed in by hand, on a day with the same kind of workout in the plan: offer to compare the two.
+  const dayTemplate = useMemo(() => {
+    if (template || existing?.plan || (modality !== 'erg' && modality !== 'calisthenics') || !isISODate(date)) return undefined;
+    if (planInputs.sessions.some((item) => item.date === date && item.id !== existing?.id && item.plan)) return undefined;
+    const planned = planInputs.scheduled.find((item) => item.date === date && item.status === 'planned' && item.template.modality === modality)?.template ?? planDay(planInputs, date).template;
+    return planned?.modality === modality && planned.plan?.role !== 'test' ? planned : undefined;
+  }, [template, existing, modality, date, planInputs]);
+  const source = template ?? (asPlanned ? dayTemplate : undefined);
+  const plan = existing?.plan ?? (source ? plannedWork(source, trainingSplit) : undefined);
+  const modalities = source?.modalities ?? existing?.modalities ?? [modality];
+  const showErg = !isRun && (modality === 'erg' || modalities.includes('erg'));
+  const intervals = plan !== undefined && plan.type !== 'easy';
+  /** On a strength day the feel and the monitor are about the easy row only. */
+  const rowAfterStrength = plan?.type === 'easy' && modality === 'calisthenics';
+  const changeErgTime = (value: number | undefined) => {
+    setErgTime(value);
+    if (value && value >= 60 && plan?.type === 'easy' && !rowAfterStrength && !result) setDuration(Math.round(value / 60));
+  };
+  const typed: ErgResult = {
+    meters: meters ? Math.round(meters) : undefined,
+    timeSec: ergTime,
+    splitSec: averageSplit,
+    rate: rate ? Math.round(rate) : undefined,
+    watts: averageSplit ? Math.round(wattsFromSplit(averageSplit)) : undefined,
+    hardSplitSec: intervals ? hardSplit : undefined,
+    piecesDone: intervals && pieces !== undefined ? Math.min(plan.pieces, Math.round(pieces)) : undefined,
+  };
+  const short = plan !== undefined && isShort(lengthRatio(plan, typed));
+  if (short) typed.stop = stop;
+  const outcomeNow = plan ? judge(plan, typed, feel) : undefined;
+  const oddSplit = [averageSplit, typed.hardSplitSec].some((value) => value && !isPlausibleSplit(value));
   const testSplit = testKind && testTime && testMeters ? twoKSplitFromTest(testKind, testTime, testMeters) : undefined;
+  const plannedItem = !template && source ? planInputs.scheduled.find((item) => item.date === date && item.status === 'planned' && item.template.id === source.id) : undefined;
   const freeForm = !template || Boolean(existing);
 
   const save = async () => {
     if (busy) return;
     const startedAtMs = isISODate(date) && /^\d{1,2}:\d{2}$/.test(time) ? atTime(date, time) : initial.startMs;
-    const durationMin = Math.max(1, Math.round(duration ?? initial.durationMin));
-    const intensity = feel ? intensityFromFeel(feel) : (existing?.intensity ?? template?.intensity ?? 'moderate');
-    const erg = showErg && (meters || ergTime || rate)
-      ? {
-          meters: meters ? Math.round(meters) : undefined,
-          timeSec: ergTime,
-          splitSec: averageSplit,
-          rate: rate ? Math.round(rate) : undefined,
-          watts: averageSplit ? Math.round(wattsFromSplit(averageSplit)) : undefined,
-        }
-      : undefined;
+    const durationMin = Math.max(1, Math.round(duration ?? initial.durationMin), showErg && ergTime ? Math.round(ergTime / 60) : 0);
+    const intensity = feel && !rowAfterStrength ? intensityFromFeel(feel) : (existing?.intensity ?? source?.intensity ?? 'moderate');
+    const erg = showErg && !testKind && Object.values(typed).some((value) => value !== undefined) ? typed : undefined;
     const run = isRun && (runMeters || runTime) ? { meters: runMeters, timeSec: runTime } : undefined;
     const test = testKind && testTime && testMeters ? { kind: testKind, timeSec: testTime, meters: Math.round(testMeters) } : undefined;
     setBusy(true);
     try {
       if (existing) {
-        await updateSession({
+        const change = await updateSession({
           ...existing,
+          ...(existing.plan || !plan ? {} : { plan, planRole: source?.plan?.role, templateId: source?.id }),
           title: title.trim() || existing.title,
           modality,
-          modalities: existing.modalities.includes(modality) ? existing.modalities : [modality, ...existing.modalities.filter((item) => item !== modality)],
+          modalities: source && !existing.plan ? source.modalities : existing.modalities.includes(modality) ? existing.modalities : [modality, ...existing.modalities.filter((item) => item !== modality)],
           date: dateOfMs(startedAtMs),
           startedAtMs,
           durationMin,
@@ -132,36 +170,39 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
           feel,
           rpe,
           notes: notes.trim() || undefined,
-          erg,
+          erg: testKind ? existing.erg : erg,
           run,
         });
-        toast('Changes saved.', { tone: 'success' });
+        toast(['Changes saved.', change ? changeToast(change) : ''].filter(Boolean).join(' '), { tone: 'success', duration: change ? 6000 : 3000 });
         navigate.back();
         return;
       }
       const outcome = await logSession({
-        title: title.trim() || template?.title || DEFAULT_TITLE[modality],
+        title: title.trim() || source?.title || DEFAULT_TITLE[modality],
         date: dateOfMs(startedAtMs),
         startedAtMs,
         durationMin,
         modality,
-        modalities: template ? template.modalities : [modality],
+        modalities: source ? source.modalities : [modality],
         intensity,
         feel,
         rpe,
         notes,
-        templateId: template?.id,
-        scheduledId: scheduledId ?? result?.scheduledId,
-        planRole: template?.plan?.role,
+        templateId: source?.id,
+        scheduledId: scheduledId ?? result?.scheduledId ?? plannedItem?.id,
+        planRole: source?.plan?.role,
+        plan,
         erg,
         run,
         test,
         source: result ? 'timer' : 'manual',
       });
       haptic('success');
-      const parts = [`Logged. About ${outcome.session.kcal} kcal.`];
+      const verdict = outcomeNow && outcomeNow.verdict !== 'not-judged' ? ` ${VERDICT_LABEL[outcomeNow.verdict]}.` : '';
+      const parts = [`Logged.${verdict} About ${outcome.session.kcal} kcal.`];
+      if (outcome.change) parts.push(changeToast(outcome.change));
       if (outcome.test) parts.push(`New 2k pace ${formatSplit(outcome.test.twoKSplitSec)} /500 m: every pace is updated.`);
-      toast(parts.join(' '), { tone: 'success', duration: outcome.test ? 6000 : 3000 });
+      toast(parts.join(' '), { tone: 'success', duration: outcome.test || outcome.change ? 6000 : 3000 });
       navigate.back();
     } finally {
       setBusy(false);
@@ -232,6 +273,14 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
           </div>
         </Group>
 
+        {dayTemplate ? (
+          <Group>
+            <Row label={`This was the planned ${dayTemplate.title.toLowerCase().replace('vo2', 'VO2')}`} sub={dayTemplate.summary}>
+              <Switch checked={asPlanned} onChange={setAsPlanned} label="Compare with the plan" />
+            </Row>
+          </Group>
+        ) : null}
+
         {isRun ? (
           <Group
             title="Run"
@@ -246,8 +295,57 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
           </Group>
         ) : null}
 
+        {showErg && !testKind && intervals ? (
+          <Group title="Hard pieces" footer={outcomeNow ? liveResult(plan, outcomeNow) : undefined}>
+            <FieldRow label="Average split" unit="/500 m">
+              <ClockField value={hardSplit} onChange={setHardSplit} label="Split of the hard pieces" tenths />
+            </FieldRow>
+            <FieldRow label="Pieces done" unit={`of ${plan.pieces}`}>
+              <NumberField value={pieces} onChange={setPieces} label="Pieces done" placeholder={String(plan.pieces)} integer />
+            </FieldRow>
+          </Group>
+        ) : null}
+
+        {showErg && !testKind ? (
+          <Group
+            title={intervals ? 'Whole session' : rowAfterStrength ? 'Easy row' : 'Erg monitor'}
+            footer={
+              intervals
+                ? 'Optional. Distance and time give a better energy estimate.'
+                : plan && outcomeNow
+                  ? liveResult(plan, outcomeNow)
+                  : averageSplit
+                    ? `Average ${formatSplit(averageSplit)} /500 m, about ${Math.round(wattsFromSplit(averageSplit))} W.`
+                    : 'Optional: copy the totals from the monitor.'
+            }
+          >
+            <FieldRow label="Distance" unit="m">
+              <NumberField value={meters} onChange={setMeters} label="Distance in metres" integer />
+            </FieldRow>
+            <FieldRow label="Rowing time">
+              <ClockField value={ergTime} onChange={changeErgTime} label="Rowing time" />
+            </FieldRow>
+            <FieldRow label="Stroke rate" unit="spm">
+              <NumberField value={rate} onChange={setRate} label="Average stroke rate" integer />
+            </FieldRow>
+          </Group>
+        ) : null}
+
+        {oddSplit ? (
+          <p className="hint px-1" role="alert">
+            That split looks wrong. Check the numbers from the monitor.
+          </p>
+        ) : null}
+
+        {short && showErg && !testKind ? (
+          <section className="card flex flex-col gap-3">
+            <div className="card__title">Why was it shorter?</div>
+            <ChoicePicker<StopReason> label="Why it was shorter" options={STOP_OPTIONS} value={stop} onChange={setStop} />
+          </section>
+        ) : null}
+
         <section className="card flex flex-col gap-3">
-          <div className="card__title">How did it feel?</div>
+          <div className="card__title">{rowAfterStrength ? 'How did the easy row feel?' : 'How did it feel?'}</div>
           <FeelPicker value={feel} onChange={setFeel} />
           <RpePicker value={rpe} onChange={setRpe} />
         </section>
@@ -270,23 +368,6 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
                 <NumberField value={testMeters} onChange={setTestMeters} label="Metres" integer />
               </FieldRow>
             )}
-          </Group>
-        ) : null}
-
-        {showErg && !testKind ? (
-          <Group
-            title="Erg monitor"
-            footer={averageSplit ? `Average ${formatSplit(averageSplit)} /500 m · ${Math.round(wattsFromSplit(averageSplit))} W` : 'Optional: copy the totals from the monitor.'}
-          >
-            <FieldRow label="Distance" unit="m">
-              <NumberField value={meters} onChange={setMeters} label="Distance in metres" integer />
-            </FieldRow>
-            <FieldRow label="Rowing time">
-              <ClockField value={ergTime} onChange={setErgTime} label="Rowing time" />
-            </FieldRow>
-            <FieldRow label="Stroke rate" unit="spm">
-              <NumberField value={rate} onChange={setRate} label="Average stroke rate" integer />
-            </FieldRow>
           </Group>
         ) : null}
 

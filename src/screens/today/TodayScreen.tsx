@@ -1,8 +1,9 @@
 /** Today in the boathouse: the week on the oar rack, today's workout on the board, and the start button. */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { addDays, atTime, dateOfMs, formatDayLong, formatTimeRange, relativeDayLabel, todayISO } from '@/domain/dates';
+import { changesSinceTest, judgeSession } from '@/domain/adapt';
 import { formatSplit } from '@/domain/paces';
-import { planDay } from '@/domain/plan';
+import { changeText, latestTest, mainSetText, planDay, wantsNewTest, type DayChange } from '@/domain/plan';
 import type { Recommendation } from '@/domain/recommend';
 import type { CompletedSession, ISODate, ScheduledWorkout, WorkoutTemplate } from '@/domain/types';
 import { boardLines, mainPace } from '@/domain/workout';
@@ -10,7 +11,7 @@ import { haptic } from '@/services/haptics';
 import { addToCalendar } from '@/state/actions';
 import { usePlayer } from '@/state/player';
 import { navigate, useRouter } from '@/state/router';
-import { useClassifiedEvents, useDayRecommendations, useRecommendInputs, useTwoKSplit } from '@/state/selectors';
+import { useClassifiedEvents, useDayRecommendations, useRecommendInputs, useTrainingSplit } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { toast } from '@/state/toast';
 import { useUi } from '@/state/ui';
@@ -20,6 +21,7 @@ import { formatMeters } from '@/ui/format';
 import { Icon } from '@/ui/Icon';
 import { Sign } from '@/ui/Logo';
 import { OarRack } from '@/ui/oars';
+import { paceSentence, VERDICT_LABEL } from '@/ui/result';
 
 const DISMISSED_KEY = 'fynnfit.checkin.dismissed';
 
@@ -37,7 +39,7 @@ function dismissedCheckIns(): string[] {
 
 /** A workout chalked up on the board. Tap it for every step. */
 function WorkoutBoard({ template, date, scheduledId }: { template: WorkoutTemplate; date: ISODate; scheduledId?: string }) {
-  const split = useTwoKSplit();
+  const split = useTrainingSplit();
   const pace = template.modality === 'erg' ? mainPace(template, split) : '';
   return (
     <button type="button" className="board" onClick={() => navigate.push({ name: 'workout', template, date, scheduledId })}>
@@ -74,11 +76,21 @@ function sessionFacts(session: CompletedSession): string {
 }
 
 function DoneBoard({ session }: { session: CompletedSession }) {
+  const result = judgeSession(session);
+  const pace = session.plan && result ? paceSentence(session.plan, result) : '';
   return (
     <button type="button" className="board" onClick={() => navigate.push({ name: 'session', sessionId: session.id })}>
       <span className="board__stamp">Done</span>
       <h2 className="board__title">{session.title}</h2>
       <p className="board__sub">{sessionFacts(session)}</p>
+      {result && result.verdict !== 'not-judged' ? (
+        <span className="board__line board__line--result">
+          <span>
+            {VERDICT_LABEL[result.verdict]}
+            {pace ? <small>{pace}</small> : null}
+          </span>
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -99,6 +111,74 @@ function StartButton({ template, scheduledId }: { template: WorkoutTemplate; sch
     <button type="button" className="start-btn" onClick={() => navigate.push({ name: 'player', template, scheduledId })}>
       {template.modality === 'erg' ? 'Start rowing' : 'Start workout'}
     </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The plan follows what was rowed
+// ---------------------------------------------------------------------------
+
+/** Why a hard erg changed, with the way back to the original. */
+function ChangeNote({ change, date }: { change: DayChange; date: ISODate }) {
+  const today = useApp((state) => todayISO(state.nowMs));
+  const keepOriginal = useApp((state) => state.keepOriginal);
+  const word = change.kind === 'light' ? 'lighter' : 'shorter';
+  return (
+    <section className="card">
+      <p className="text-[16px] leading-snug">{change.kept ? `You kept the original workout: ${mainSetText(change.original)}.` : changeText(change, date, today)}</p>
+      <button
+        type="button"
+        className="btn btn--tinted btn--small mt-3"
+        onClick={() => {
+          haptic('tap');
+          void keepOriginal(date, !change.kept);
+        }}
+      >
+        {change.kept ? `Use the ${word} one` : 'Keep the original'}
+      </button>
+    </section>
+  );
+}
+
+/** What recent rows changed: the next hard erg, the paces, or nothing. */
+function PlanNews() {
+  const inputs = useRecommendInputs();
+  const undoChange = useApp((state) => state.undoChange);
+  const today = todayISO(inputs.nowMs);
+  const next = useMemo(() => {
+    for (let offset = 1; offset <= 7; offset += 1) {
+      const day = planDay(inputs, addDays(today, offset));
+      if (day.role === 'quality') return day;
+    }
+    return undefined;
+  }, [inputs, today]);
+  const latest = changesSinceTest(inputs.prefs.adapt, latestTest(inputs.tests)).at(-1);
+  const recent = latest && latest.date >= addDays(today, -7) ? latest : undefined;
+  const testWanted = useMemo(() => wantsNewTest(inputs, today), [inputs, today]);
+  return (
+    <>
+      {recent?.pace && !recent.undone ? (
+        <section className="card">
+          <p className="text-[16px] leading-snug">
+            {recent.pace < 0
+              ? 'You keep rowing faster than planned without it feeling too hard, so every pace is now 1 second faster.'
+              : 'Your rows keep coming out easier than planned, so every pace is now 1 second slower.'}
+          </p>
+          <button type="button" className="btn btn--tinted btn--small mt-3" onClick={() => void undoChange(recent.id, true).then(() => toast('Your paces are back to what they were.'))}>
+            Keep the original
+          </button>
+        </section>
+      ) : null}
+      {recent?.suggest ? (
+        <p className="wall-note">Your rows still come out easier than planned. An easy week may help: rest, or set this week to week 4 in Settings, Training plan.</p>
+      ) : null}
+      {testWanted ? (
+        <button type="button" className="link" onClick={() => navigate.push({ name: 'tests' })}>
+          You are faster than your last test. Row a new 2k test to set your paces.
+        </button>
+      ) : null}
+      {next?.change ? <ChangeNote change={next.change} date={next.date} /> : null}
+    </>
   );
 }
 
@@ -170,7 +250,7 @@ function CalendarStatus() {
   if (status === 'signed-out') {
     return (
       <div className="notice">
-        <span>Google signs you out after an hour.</span>
+        <span>Google Calendar needs a new sign-in every hour. Your workouts and log keep working.</span>
         <button type="button" className="btn btn--dark btn--small" onClick={() => connectGoogle({ silent: Boolean(hint) })}>
           Reconnect
         </button>
@@ -250,7 +330,7 @@ function ClubCheckIn() {
   return (
     <section className="card">
       <h2 className="card__title">How hard was rowing {when}?</h2>
-      <p className="mb-3 mt-1 text-[14px] text-ink-2">A hard Sunday makes Tuesday lighter.</p>
+      <p className="mb-3 mt-1 text-[14px] text-ink-2">A hard session makes the next hard erg shorter or lighter.</p>
       <FeelPicker
         value={undefined}
         onChange={(feel) => {
@@ -325,7 +405,7 @@ function Day({ date }: { date: ISODate }) {
   if (status === 'past') {
     return (
       <PlainBoard title="Nothing logged">
-        <button type="button" className="link" onClick={() => navigate.sheet({ name: 'log', date })}>
+        <button type="button" className="link" onClick={() => navigate.sheet({ name: 'log', date, template: plan.template })}>
           Log a workout for this day
         </button>
       </PlainBoard>
@@ -336,6 +416,7 @@ function Day({ date }: { date: ISODate }) {
     return (
       <>
         <WorkoutBoard template={item.template} date={item.date} scheduledId={item.id} />
+        {plan.change && item.template.plan?.role === 'quality' ? <ChangeNote change={plan.change} date={date} /> : null}
         {isToday ? <StartButton template={item.template} scheduledId={item.id} /> : null}
         <PlannedTime item={item} />
       </>
@@ -360,6 +441,7 @@ function Day({ date }: { date: ISODate }) {
           {note.text}
         </p>
       ))}
+      {plan.change ? <ChangeNote change={plan.change} date={date} /> : null}
       {isToday ? <StartButton template={template} /> : null}
       {primary ? <PlanTime recommendation={primary} /> : null}
       {existing.event ? (
@@ -429,6 +511,7 @@ export function TodayScreen() {
         <RunningWorkout />
         {date === today ? <ClubCheckIn /> : null}
         <Day key={date} date={date} />
+        {date === today ? <PlanNews /> : null}
         {showMorning ? <MorningCheck date={date} /> : null}
         <CalendarStatus />
       </div>

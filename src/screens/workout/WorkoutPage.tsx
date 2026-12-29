@@ -1,7 +1,7 @@
 import { formatDayLong } from '@/domain/dates';
 import type { ISODate, WorkoutTemplate } from '@/domain/types';
 import { navigate } from '@/state/router';
-import { useTwoKSplit } from '@/state/selectors';
+import { useTrainingSplit } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { Icon } from '@/ui/Icon';
 import { Page } from '@/ui/overlay';
@@ -11,7 +11,7 @@ import { WorkoutSteps } from '@/ui/workout';
 export function WorkoutPage({ template: given, date, scheduledId }: { template: WorkoutTemplate; date?: ISODate; scheduledId?: string }) {
   const scheduled = useApp((state) => (scheduledId ? state.scheduled.find((item) => item.id === scheduledId) : undefined));
   const asthma = useApp((state) => state.prefs.athlete.asthma);
-  const split = useTwoKSplit();
+  const split = useTrainingSplit();
   // A planned workout shows its snapshot, as it is in the calendar.
   const template = scheduled?.template ?? given;
   const hard = template.intensity === 'hard' || template.intensity === 'max';

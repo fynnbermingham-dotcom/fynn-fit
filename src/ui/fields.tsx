@@ -43,26 +43,40 @@ export function ClockField({ value, onChange, label, tenths }: { value: number |
 
 export const FEEL_LABEL: Record<Feel, string> = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard', race: 'All out' };
 
-export function FeelPicker({ value, onChange }: { value: Feel | undefined; onChange(value: Feel | undefined): void }) {
+interface ChoicePickerProps<T extends string> {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T | undefined;
+  onChange(value: T | undefined): void;
+}
+
+/** A row of buttons for one optional answer; tapping it again clears it. */
+export function ChoicePicker<T extends string>({ label, options, value, onChange }: ChoicePickerProps<T>) {
   return (
-    <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="How it felt">
-      {(['easy', 'moderate', 'hard', 'race'] as const).map((feel) => (
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
+      {options.map((option) => (
         <button
-          key={feel}
+          key={option.value}
           type="button"
           role="radio"
-          aria-checked={value === feel}
-          className={`rounded-[12px] px-1 py-2.5 text-[15px] font-semibold ${value === feel ? 'bg-tint-fill text-on-tint' : 'bg-fill text-ink'}`}
+          aria-checked={value === option.value}
+          className={`rounded-[12px] px-1 py-2.5 text-[15px] font-semibold ${value === option.value ? 'bg-tint-fill text-on-tint' : 'bg-fill text-ink'}`}
           onClick={() => {
             haptic('tap');
-            onChange(value === feel ? undefined : feel);
+            onChange(value === option.value ? undefined : option.value);
           }}
         >
-          {FEEL_LABEL[feel]}
+          {option.label}
         </button>
       ))}
     </div>
   );
+}
+
+const FEEL_OPTIONS = (['easy', 'moderate', 'hard', 'race'] as const).map((value) => ({ value, label: FEEL_LABEL[value] }));
+
+export function FeelPicker({ value, onChange }: { value: Feel | undefined; onChange(value: Feel | undefined): void }) {
+  return <ChoicePicker label="How it felt" options={FEEL_OPTIONS} value={value} onChange={onChange} />;
 }
 
 const RPE_WORDS: Record<number, string> = {

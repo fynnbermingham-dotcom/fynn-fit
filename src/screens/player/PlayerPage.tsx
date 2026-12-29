@@ -11,7 +11,7 @@ import { haptic } from '@/services/haptics';
 import { beep, setSoundEnabled, unlockAudio } from '@/services/sound';
 import { stepElapsedMs, totalElapsedMs, usePlayer } from '@/state/player';
 import { navigate } from '@/state/router';
-import { useTwoKSplit } from '@/state/selectors';
+import { useTrainingSplit } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { actionSheet, confirmDialog } from '@/ui/confirm';
 import { Digits } from '@/ui/Digits';
@@ -84,7 +84,7 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
   const active = usePlayer((state) => state.active);
   const timeline = usePlayer((state) => state.timeline);
   const sound = useApp((state) => state.prefs.sound);
-  const split = useTwoKSplit();
+  const split = useTrainingSplit();
   const [now, setNow] = useState(() => Date.now());
   const [doors] = useState(() => {
     const running = usePlayer.getState().active;

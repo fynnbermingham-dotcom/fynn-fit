@@ -52,8 +52,8 @@ describe('running', () => {
     const hardRun = run('h', '2026-12-20', 10000, 2700, 'hard');
     const inputs = (sessions: CompletedSession[]): PlanInputs => ({ prefs, sessions, tests: [], readiness: [], progression: {} });
     // A hard Sunday session would make Tuesday light; a hard Sunday run must not.
-    expect(hardSundayBefore(inputs([hardRun]), '2026-12-22')).toBe(true);
-    expect(hardSundayBefore(inputs(withoutRuns([hardRun])), '2026-12-22')).toBe(false);
+    expect(hardSundayBefore(inputs([hardRun]), '2026-12-22')).toBe('2026-12-20');
+    expect(hardSundayBefore(inputs(withoutRuns([hardRun])), '2026-12-22')).toBeUndefined();
   });
 
   it('recognises runs in the calendar', () => {

@@ -118,7 +118,7 @@ export interface WorkoutTemplate {
   equipment: Equipment[];
   blocks: WorkoutBlock[];
   source: TemplateSource;
-  plan?: { role: PlanRole; season?: Season; cycleWeek?: CycleWeek; light?: boolean };
+  plan?: { role: PlanRole; season?: Season; cycleWeek?: CycleWeek; light?: boolean; /** Changed because of recent rows. */ change?: 'shorter' | 'light' };
   createdAt?: ISODateTime;
   updatedAt?: ISODateTime;
 }
@@ -219,9 +219,14 @@ export interface ScheduledWorkout {
   reminderMin: number | null;
   calendar?: CalendarLink;
   sessionId?: string;
+  /** The workout changed while the calendar could not be reached: its event still shows the old one. */
+  eventStale?: boolean;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
+
+/** Why a row ended early. */
+export type StopReason = 'time' | 'hard' | 'unwell';
 
 export interface ErgResult {
   meters?: number;
@@ -231,6 +236,25 @@ export interface ErgResult {
   /** Average stroke rate. */
   rate?: number;
   watts?: number;
+  /** Average split of the hard pieces only, without the rest in between. */
+  hardSplitSec?: number;
+  piecesDone?: number;
+  stop?: StopReason;
+}
+
+/** What the plan asked for, kept with the session so later changes to the plan do not alter the comparison. */
+export interface PlannedWork {
+  type: 'easy' | 'threshold' | 'vo2' | 'race';
+  /** The planned range, seconds per 500 m. */
+  fast: number;
+  slow: number;
+  pieces: number;
+  pieceSec?: number;
+  pieceMeters?: number;
+  /** False when the row says nothing about fitness, such as in a light week. */
+  counts: boolean;
+  /** It was already shortened because of earlier rows. */
+  shortened?: boolean;
 }
 
 /** A run, typed in afterwards. Pace is derived, never stored. */
@@ -271,6 +295,7 @@ export interface CompletedSession {
   templateId?: string;
   scheduledId?: string;
   planRole?: PlanRole;
+  plan?: PlannedWork;
   erg?: ErgResult;
   run?: RunResult;
   exercises?: ExerciseResult[];
@@ -344,6 +369,26 @@ export interface CalendarPreferences {
   logReminderEvents: Partial<Record<Weekday, LogReminderEvent>>;
 }
 
+/** A change the app made because rows kept going the same way. */
+export interface PlanChange {
+  id: string;
+  at: ISODateTime;
+  date: ISODate;
+  /** Seconds per 500 m added to every pace. */
+  pace: -1 | 0 | 1;
+  /** The next hard erg gets shorter. */
+  shorter: boolean;
+  suggest?: 'easy-week';
+  /** The person kept the original. */
+  undone?: boolean;
+}
+
+export interface PlanAdaptation {
+  changes: PlanChange[];
+  /** Days on which the original workout stays, by choice. */
+  keep: ISODate[];
+}
+
 export interface UserFitnessPreferences {
   version: 1;
   onboarded: boolean;
@@ -364,6 +409,8 @@ export interface UserFitnessPreferences {
     clubDays: Weekday[];
     testKind: TestKind;
   };
+  /** How the plan follows what was really rowed. */
+  adapt: PlanAdaptation;
   windows: { weekdayMorning: TimeWindow; weekdayEvening: TimeWindow; weekend: TimeWindow };
   preferredTime: 'morning' | 'evening';
   preferredMorningStart: string;

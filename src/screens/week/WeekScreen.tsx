@@ -41,6 +41,8 @@ function DayRow({ plan }: { plan: DayPlan }) {
     sub = date < today ? 'Not logged' : `${plan.template.durationMin} min, no time picked yet`;
   }
 
+  if (plan.change && !plan.change.kept && !session && date >= today) sub = `${sub.replace(', no time picked yet', '')}, ${plan.change.kind === 'light' ? 'lighter' : 'shorter'} than the plan`;
+
   return (
     <button
       type="button"

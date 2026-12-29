@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { todayISO } from '@/domain/dates';
+import { updatedTemplate } from '@/domain/plan';
 import { LogScreen } from '@/screens/log/LogScreen';
 import { RouteView } from '@/screens/routes';
 import { TodayScreen } from '@/screens/today/TodayScreen';
@@ -6,6 +8,7 @@ import { WeekScreen } from '@/screens/week/WeekScreen';
 import { haptic } from '@/services/haptics';
 import { usePlayer } from '@/state/player';
 import { navigate, useRouter, type Overlay, type TabId } from '@/state/router';
+import { useRecommendInputs } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { DialogHost } from '@/ui/confirm';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
@@ -95,6 +98,31 @@ function Boot() {
   );
 }
 
+/** Workouts already in the calendar follow the plan when recent rows, or a bad morning, change it. */
+function FollowPlan() {
+  const inputs = useRecommendInputs();
+  const running = usePlayer((state) => state.active?.scheduledId);
+  const busy = useRef(false);
+  useEffect(() => {
+    if (busy.current) return;
+    const today = todayISO(inputs.nowMs);
+    const run = async () => {
+      busy.current = true;
+      try {
+        for (const item of inputs.scheduled) {
+          if (item.status !== 'planned' || item.date < today || item.id === running) continue;
+          const template = updatedTemplate(inputs, item);
+          if (template) await useApp.getState().replaceTemplate(item.id, template);
+        }
+      } finally {
+        busy.current = false;
+      }
+    };
+    void run();
+  }, [inputs, running]);
+  return null;
+}
+
 export function App() {
   const ready = useApp((state) => state.ready);
   const onboarded = useApp((state) => state.prefs.onboarded);
@@ -158,6 +186,7 @@ export function App() {
       {overlays.map((overlay) => (
         <OverlayView key={overlay.id} overlay={overlay} inert={overlay.id !== topId} />
       ))}
+      {ready ? <FollowPlan /> : null}
       <ToastHost />
       <DialogHost />
     </div>

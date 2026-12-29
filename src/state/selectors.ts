@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { classifyEvents, looksLikeRace } from '@/domain/classify';
 import { dateOfMs } from '@/domain/dates';
-import { cycleWeekFor, currentTwoKSplit, seasonFor } from '@/domain/plan';
+import { cycleWeekFor, currentTwoKSplit, seasonFor, trainingSplit } from '@/domain/plan';
 import { withoutRuns } from '@/domain/stats';
 import { recommendDay, type DayRecommendations, type RecommendInputs } from '@/domain/recommend';
 import type { ClassifiedEvent, ISODate } from '@/domain/types';
@@ -37,9 +37,17 @@ export function useDayRecommendations(date: ISODate): DayRecommendations {
   return useMemo(() => recommendDay(inputs, date), [inputs, date]);
 }
 
+/** The 2k split of the last test. */
 export function useTwoKSplit(): number {
   const tests = useApp((state) => state.tests);
   return useMemo(() => currentTwoKSplit(tests), [tests]);
+}
+
+/** The split the training paces come from: the last test, moved by what your rows showed since. */
+export function useTrainingSplit(): number {
+  const prefs = useApp((state) => state.prefs);
+  const tests = useApp((state) => state.tests);
+  return useMemo(() => trainingSplit(prefs, tests), [prefs, tests]);
 }
 
 export function useCycle(date: ISODate) {
