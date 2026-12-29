@@ -93,9 +93,9 @@ export function parseMealImport(
 
   if (raw.fynn !== undefined) {
     const format = typeof raw.fynn === 'string' ? raw.fynn.trim() : '';
-    if (!format.startsWith('meal/')) return fail('This code is not a meal code for Fynn.');
+    if (!format.startsWith('meal/')) return fail('This code is not a meal code for Chapsels.');
     if (format.split('/')[1]?.split('.')[0] !== '1') {
-      return fail(`This meal code uses a newer format (${format}). Update Fynn, or ask Claude for format ${MEAL_IMPORT_FORMAT}.`);
+      return fail(`This meal code uses a newer format (${format}). Update Chapsels, or ask Claude for format ${MEAL_IMPORT_FORMAT}.`);
     }
   }
   if (!Array.isArray(raw.items) || raw.items.length === 0) return fail('The meal code has no foods in it.');

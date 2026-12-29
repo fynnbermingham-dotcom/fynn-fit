@@ -21,16 +21,16 @@ export default defineConfig({
       includeManifestIcons: false,
       manifest: {
         id: './',
-        name: 'Fynn: food & spending tracker',
-        short_name: 'Fynn',
+        name: 'Chapsels: food & spending tracker',
+        short_name: 'Chapsels',
         description: 'Track calories, nutrients, salt, additives and what your food costs.',
         lang: 'en',
         start_url: './',
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#f2f2f7',
-        theme_color: '#f2f2f7',
+        background_color: '#0e3b31',
+        theme_color: '#a9dcc6',
         categories: ['health', 'food', 'lifestyle'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -46,7 +46,7 @@ export default defineConfig({
         // Precache the whole app shell, including the barcode reader (wasm),
         // so logging and scanning barcodes work without a connection.
         // (The web app manifest is added by the plugin itself.)
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,wasm}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,wasm,woff2}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
         // quick.html (widget quick add) is a page of its own, not the app shell.

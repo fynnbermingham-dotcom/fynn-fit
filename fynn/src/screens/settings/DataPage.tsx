@@ -107,7 +107,7 @@ export function DataPage() {
       const text = await readFileText(file);
       parsed = parseImport(text, { customNutrients, carbsIncludeFiber: settings.labelRegion === 'us' });
     } catch (error) {
-      toastError(error instanceof ImportError ? error.message : 'This file could not be read. Use a Fynn backup (.json) or a CSV file.');
+      toastError(error instanceof ImportError ? error.message : 'This file could not be read. Use a Chapsels backup (.json) or a CSV file.');
       return;
     }
     if (parsed.kind === 'backup') {
@@ -181,7 +181,7 @@ export function DataPage() {
                       toast(
                         isStandalone()
                           ? 'The phone decides this itself. Keep making backups now and then.'
-                          : 'Safari decides this itself. Adding Fynn to the Home Screen gives the best protection.',
+                          : 'Safari decides this itself. Adding Chapsels to the Home Screen gives the best protection.',
                       );
                   });
                 }
@@ -218,7 +218,7 @@ export function DataPage() {
         </div>
       </Group>
 
-      <Group title="Import" footer="A Fynn backup, or a CSV with columns such as Name, Energy (kcal), Protein (g), Salt (g), Price. Dutch and English headers both work.">
+      <Group title="Import" footer="A Chapsels backup, or a CSV with columns such as Name, Energy (kcal), Protein (g), Salt (g), Price. Dutch and English headers both work.">
         <Row label="Import a file" icon="import" onClick={() => fileInput.current?.click()} />
       </Group>
       <input
@@ -238,7 +238,7 @@ export function DataPage() {
           <Row
             label="Remove demo data"
             sub={`${demoCount} demo entries`}
-            icon="sparkles"
+            icon="database"
             tone="danger"
             onClick={() => {
               const removed = useApp.getState().removeDemoData();
@@ -248,7 +248,7 @@ export function DataPage() {
         ) : (
           <Row
             label="Load two weeks of demo data"
-            icon="sparkles"
+            icon="database"
             onClick={() => {
               const count = useApp.getState().loadDemoData();
               toast(`Loaded ${count} demo entries`, { tone: 'success' });

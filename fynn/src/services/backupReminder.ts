@@ -1,5 +1,5 @@
 /**
- * Remembers when the last full backup was made, so Fynn can remind the user
+ * Remembers when the last full backup was made, so Chapsels can remind the user
  * now and then. Data on an iPhone can be lost with the phone or cleared by
  * the system, and a backup file in iCloud Drive or Files is the safety net.
  */

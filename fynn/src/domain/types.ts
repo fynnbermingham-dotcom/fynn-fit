@@ -1,5 +1,5 @@
 /**
- * Core data model for Fynn.
+ * Core data model for Chapsels.
  *
  * Everything the app stores, exports or sends to a backend is described here.
  * The types are plain JSON-serialisable objects (no classes, no Dates), so a

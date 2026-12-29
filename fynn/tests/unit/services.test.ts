@@ -104,7 +104,7 @@ describe('backup', () => {
 
   it('rejects files it cannot use with a clear message', () => {
     expect(() => parseImport('', { customNutrients: [] })).toThrow(ImportError);
-    expect(() => parseImport('{"hello": "world"}', { customNutrients: [] })).toThrow(/does not look like a Fynn backup/);
+    expect(() => parseImport('{"hello": "world"}', { customNutrients: [] })).toThrow(/does not look like a Chapsels backup/);
     expect(() => parseImport('{broken', { customNutrients: [] })).toThrow(/not valid JSON/);
     expect(() => parseImport('{"app":"fynn","schemaVersion":99,"products":[],"entries":[]}', { customNutrients: [] })).toThrow(/newer version/);
     expect(() => parseImport('just some text', { customNutrients: [] })).toThrow(ImportError);

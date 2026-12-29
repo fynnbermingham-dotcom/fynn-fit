@@ -293,7 +293,7 @@ export interface OffMapOptions {
 }
 
 /**
- * Converts an Open Food Facts product into a Fynn product. Returns undefined
+ * Converts an Open Food Facts product into a Chapsels product. Returns undefined
  * when the record has no usable name.
  */
 export function mapOffProduct(raw: unknown, options: OffMapOptions = {}): FoodProduct | undefined {

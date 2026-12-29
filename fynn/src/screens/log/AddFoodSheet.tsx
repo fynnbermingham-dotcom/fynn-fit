@@ -9,7 +9,7 @@ import { barcodeQuery, deviceLanguage, recentProducts, searchCatalog, sortByName
 import { findByBarcode, saveToCatalog } from '@/screens/scan/catalog';
 import { quickLog } from '@/screens/today/TodayScreen';
 import { Banner, Empty, SearchField, Segmented, Spinner } from '@/ui/controls';
-import { ProductRow } from '@/ui/food';
+import { Hatch, ProductRow } from '@/ui/food';
 import { Icon } from '@/ui/Icon';
 import { AI_SCANNING_ENABLED } from '@/services/features';
 import { Sheet } from '@/ui/overlay';
@@ -115,7 +115,7 @@ export function AddFoodSheet({ target }: { target: LogTarget }) {
             className="btn btn--tinted"
             onClick={() => navigate.push({ name: 'scan', target: logTarget })}
           >
-            <Icon name="barcode" size={20} /> Scan
+            Scan
           </button>
           {AI_SCANNING_ENABLED ? null : (
             <button
@@ -124,7 +124,7 @@ export function AddFoodSheet({ target }: { target: LogTarget }) {
               aria-label="Meal from Claude"
               onClick={() => navigate.push({ name: 'importMeal', target: logTarget })}
             >
-              <Icon name="sparkles" size={20} /> Claude
+              Claude
             </button>
           )}
           <button
@@ -133,7 +133,7 @@ export function AddFoodSheet({ target }: { target: LogTarget }) {
             aria-label="Create a new food"
             onClick={() => navigate.push({ name: 'productEdit' })}
           >
-            <Icon name="plus" size={20} /> Create
+            Create
           </button>
           <button
             type="button"
@@ -141,7 +141,7 @@ export function AddFoodSheet({ target }: { target: LogTarget }) {
             aria-label="Quick add calories"
             onClick={() => navigate.sheet({ name: 'quickAdd', target: logTarget })}
           >
-            <Icon name="bolt" size={20} /> Quick
+            Quick
           </button>
         </div>
       }
@@ -180,25 +180,25 @@ export function AddFoodSheet({ target }: { target: LogTarget }) {
         <MealPicker value={meal} onChange={setMeal} />
 
         {list.length > 0 ? (
-          <div className="group">
-            {list.slice(0, limit).map((product) => (
-              <ProductRow
-                key={product.id}
-                product={product}
-                energyUnit={energyUnit}
-                onOpen={() => open(product)}
-                onAdd={() => quickLog(product, meal, target.date)}
-                addLabel={`Log ${product.name} to ${MEAL_LABELS[meal].toLowerCase()}`}
-              />
-            ))}
+          <>
+            <div className="wall">
+              {list.slice(0, limit).map((product) => (
+                <Hatch
+                  key={product.id}
+                  product={product}
+                  energyUnit={energyUnit}
+                  onOpen={() => open(product)}
+                  onAdd={() => quickLog(product, meal, target.date)}
+                  addLabel={`Log ${product.name} to ${MEAL_LABELS[meal].toLowerCase()}`}
+                />
+              ))}
+            </div>
             {list.length > limit ? (
-              <button type="button" className="row row--tint" onClick={() => setLimit((value) => value + PAGE)}>
-                <span className="row__main">
-                  <span className="row__label">Show more</span>
-                </span>
+              <button type="button" className="btn btn--tinted" onClick={() => setLimit((value) => value + PAGE)}>
+                Show more
               </button>
             ) : null}
-          </div>
+          </>
         ) : trimmed ? (
           <Empty emoji="🔎" title={`No food called “${trimmed}” yet`}>
             Search Open Food Facts below, scan the package, or create the food yourself.

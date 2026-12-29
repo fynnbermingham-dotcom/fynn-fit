@@ -52,12 +52,12 @@ export function SettingsScreen() {
           {AI_SCANNING_ENABLED ? (
             <Row
               label="Scanning"
-              icon="sparkles"
+              icon="receipt"
               value={provider.live ? 'AI on' : 'Demo mode'}
               onClick={() => navigate.push({ name: 'ai' })}
             />
           ) : (
-            <Row label="Meal from Claude" icon="sparkles" onClick={() => navigate.push({ name: 'importMeal' })} />
+            <Row label="Meal from Claude" icon="receipt" onClick={() => navigate.push({ name: 'importMeal' })} />
           )}
         </Group>
 
@@ -77,11 +77,11 @@ export function SettingsScreen() {
             value={isStandalone() ? 'Installed' : undefined}
             onClick={() => navigate.push({ name: 'install' })}
           />
-          <Row label="About Fynn" icon="info" onClick={() => navigate.push({ name: 'about' })} />
+          <Row label="About Chapsels" icon="info" onClick={() => navigate.push({ name: 'about' })} />
         </Group>
 
         <p className="settings-footer">
-          Fynn {__APP_VERSION__} · {products} foods · {entries} diary entries
+          Chapsels {__APP_VERSION__} · {products} foods · {entries} diary entries
         </p>
       </div>
     </main>

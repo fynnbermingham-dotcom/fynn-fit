@@ -49,7 +49,7 @@ export function PasteLabel({ product, onChange }: { product: FoodProduct; onChan
       setText(clip);
       fill(clip);
     } catch {
-      setError('Fynn could not read the clipboard. Tap the box below, choose Paste, then tap Fill in.');
+      setError('Chapsels could not read the clipboard. Tap the box below, choose Paste, then tap Fill in.');
     }
   };
 
@@ -76,7 +76,7 @@ export function PasteLabel({ product, onChange }: { product: FoodProduct; onChan
         <li>
           Tap <strong>Select All</strong>, then <strong>Copy</strong>.
         </li>
-        <li>Come back and tap Paste. Fynn fills in the values; check them before saving.</li>
+        <li>Come back and tap Paste. Chapsels fills in the values; check them before saving.</li>
       </ol>
       {canReadClipboard ? (
         <button type="button" className="btn btn--primary" onClick={() => void pasteFromClipboard()}>

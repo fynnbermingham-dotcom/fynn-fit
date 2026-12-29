@@ -23,7 +23,7 @@ describe('quick add page codes', () => {
 
   for (const [key, meal] of Object.entries(meals)) {
     for (const option of meal.options) {
-      it(`${key}: ${option.name} parses as a Fynn meal code`, () => {
+      it(`${key}: ${option.name} parses as a Chapsels meal code`, () => {
         const result = parseMealImport(JSON.stringify(option.code, null, 1), []);
         expect(result.ok).toBe(true);
         if (!result.ok) return;

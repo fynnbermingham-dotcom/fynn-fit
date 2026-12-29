@@ -263,7 +263,7 @@ function parseJsonImport(text: string, context: ImportContext): ParsedImport {
   try {
     json = JSON.parse(text);
   } catch {
-    throw new ImportError('The file is not valid JSON. Choose a Fynn backup (.json) or a CSV file.');
+    throw new ImportError('The file is not valid JSON. Choose a Chapsels backup (.json) or a CSV file.');
   }
 
   const warnings: string[] = [];
@@ -278,13 +278,13 @@ function parseJsonImport(text: string, context: ImportContext): ParsedImport {
     return { kind: 'products', products, customNutrients: [], warnings };
   }
 
-  if (!isRecord(json)) throw new ImportError('This file does not contain Fynn data.');
+  if (!isRecord(json)) throw new ImportError('This file does not contain Chapsels data.');
   if (json.app !== 'fynn' && !Array.isArray(json.products) && !Array.isArray(json.entries)) {
-    throw new ImportError('This file does not look like a Fynn backup.');
+    throw new ImportError('This file does not look like a Chapsels backup.');
   }
   const version = typeof json.schemaVersion === 'number' ? json.schemaVersion : 1;
   if (version > BACKUP_SCHEMA_VERSION) {
-    throw new ImportError('This backup was made with a newer version of Fynn. Update the app and try again.');
+    throw new ImportError('This backup was made with a newer version of Chapsels. Update the app and try again.');
   }
   const products = sanitizeList(Array.isArray(json.products) ? json.products : [], (item) => sanitizeProduct(item, now), 'foods', warnings);
   const entries = sanitizeList(Array.isArray(json.entries) ? json.entries : [], (item) => sanitizeEntry(item, now), 'entries', warnings);

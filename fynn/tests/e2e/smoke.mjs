@@ -92,18 +92,18 @@ async function closeOverlays() {
   }
 }
 
-console.log('Fynn smoke test');
+console.log('Chapsels smoke test');
 await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle' });
 
 await step('welcome sheet and demo data', async () => {
   await page.getByRole('button', { name: /demo data/i }).click();
   await page.getByRole('heading', { name: 'Today' }).waitFor();
-  await page.locator('.ring').waitFor();
+  await page.locator('.scale').waitFor();
 });
 
 await step('log a food from search', async () => {
   await page.getByRole('button', { name: /search food/i }).click();
-  await top().locator('.food__main').first().click();
+  await top().locator('.hatch__main').first().click();
   await top().locator('.btn--primary').last().click();
   await page.getByText(/added to/i).first().waitFor();
   await closeOverlays();
@@ -117,7 +117,7 @@ await step('insights', async () => {
 
 await step('foods and product detail', async () => {
   await page.getByRole('button', { name: 'Foods' }).click();
-  await page.locator('.tab-screen .food__main').first().click();
+  await page.locator('.tab-screen .hatch__main').first().click();
   await top().getByText('Nutrition').first().waitFor();
   await closeOverlays();
 });

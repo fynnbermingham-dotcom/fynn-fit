@@ -1,16 +1,19 @@
-# Fynn
+# Chapsels
 
-Fynn is a mobile-first web app for tracking what you eat, what is in it and
+(Called Fynn until version 2.0. The folder, the web address, the storage keys and
+the `"fynn": "meal/1"` meal code format keep the old name so existing data works.)
+
+Chapsels is a mobile-first web app for tracking what you eat, what is in it and
 what it costs. It is built for iPhone Safari and installs to the Home Screen
 as a Progressive Web App, so it opens full screen and works offline.
 
-- **Today**: calorie ring, macros, meals (breakfast, lunch, dinner, snacks),
-  a watch list of nutrients with limit warnings, and daily and weekly spending.
+- **Today**: a kitchen scale with the calories left, macro bottles,
+  one-tap re-logging, a receipt per meal, a watch list of nutrients with limit warnings, and daily and weekly spending.
 - **Scan**: barcodes, looked up in Open Food Facts. Unknown products are
   typed in once from the label and remembered.
 - **Meal from Claude**: send a meal photo to Claude in a chat, paste the
-  meal code it writes (see `docs/meal-import.md`), check it, and Fynn logs it
-  and keeps it as a favourite meal. Fynn itself calls no AI service.
+  meal code it writes (see `docs/meal-import.md`), check it, and Chapsels logs it
+  and keeps it as a favourite meal. Chapsels itself calls no AI service.
 - **Insights**: day, week and 30-day views of energy, macros, every nutrient,
   additives and spending, with goals drawn on the charts.
 - **Foods**: your catalogue of foods with full nutrition tables, prices,
@@ -68,7 +71,7 @@ moving to a new address means moving the data with a backup.
 
 ## Meals from Claude (no API)
 
-Fynn does not call the Claude API or any other paid service. Meal photos are
+Chapsels does not call the Claude API or any other paid service. Meal photos are
 estimated by Claude in the person's own chat, which writes a small JSON meal
 code (format `meal/1`, documented in `docs/meal-import.md`). In the app,
 Today > From Claude (also Add food > Claude, Settings > Meal from Claude)
@@ -143,4 +146,4 @@ return it from `openDataStore()`. Nothing else has to change.
   Barcode lookups happen only when you scan or search.
 - Default goals follow the EU reference intakes (Regulation (EU) 1169/2011)
   for an average adult.
-- Fynn is not medical advice.
+- Chapsels is not medical advice.

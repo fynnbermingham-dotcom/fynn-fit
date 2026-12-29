@@ -22,8 +22,10 @@
 }
 
 .card__title {
-  font-size: 17px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 26px;
+  font-weight: 400;
 }
 
 .card__meta {
@@ -45,10 +47,10 @@
 }
 
 .section-title {
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 700;
-  letter-spacing: -0.2px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 400;
 }
 
 .section-head {
@@ -59,17 +61,15 @@
 }
 
 .group__title {
-  padding: 0 16px 7px;
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.2px;
+  padding: 0 2px 7px;
+  color: var(--on-wall-2);
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .group__footer {
-  padding: 7px 16px 0;
-  color: var(--text-2);
+  padding: 8px 2px 0;
+  color: var(--on-wall-2);
   font-size: 13px;
   line-height: 1.35;
 }
@@ -100,7 +100,7 @@
   top: 0;
   left: 16px;
   right: 0;
-  height: 0.5px;
+  height: 1px;
   background: var(--separator);
 }
 
@@ -124,10 +124,7 @@ a.row:active {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--tint-soft);
+  width: 24px;
   color: var(--tint);
 }
 
@@ -211,10 +208,18 @@ a.row:active {
 .btn--primary {
   background: var(--tint-fill);
   color: var(--on-tint);
+  font-weight: 800;
+  box-shadow: 0 4px 0 var(--tint-edge);
+}
+
+.btn--primary:active {
+  transform: translateY(3px);
+  opacity: 1;
+  box-shadow: 0 1px 0 var(--tint-edge);
 }
 
 .btn--tinted {
-  background: var(--tint-soft);
+  background: var(--surface);
   color: var(--tint-text);
 }
 
@@ -224,15 +229,20 @@ a.row:active {
 }
 
 .btn--danger {
-  background: var(--danger-soft);
+  background: var(--surface);
   color: var(--danger-text);
+}
+
+/* On a card the button cannot be card-coloured, so it gets a tint instead. */
+:is(.card, .banner, .demo-strip, .group, .scan-card) :is(.btn--tinted, .btn--danger) {
+  background: var(--tint-soft);
 }
 
 .btn--small {
   width: auto;
   min-height: 36px;
   padding: 0 14px;
-  border-radius: 18px;
+  border-radius: var(--radius-small);
   font-size: 15px;
 }
 
@@ -252,8 +262,11 @@ a.row:active {
 /* Three or more short buttons side by side: keep each label on one line. */
 .btn-row--compact > .btn {
   min-width: 0;
-  gap: 6px;
-  padding: 0 8px;
+  padding: 0 4px;
+  background: var(--steel);
+  color: var(--on-steel);
+  font-size: 15px;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -264,7 +277,7 @@ a.row:active {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: var(--radius-control);
   color: var(--tint-text);
   transition: transform 0.12s var(--ease-out), opacity 0.12s ease;
 }
@@ -303,7 +316,7 @@ a.row:active {
   justify-content: center;
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: var(--radius-control);
   background: var(--tint-soft);
   color: var(--tint-text);
   transition: transform 0.14s var(--ease-out), background-color 0.14s ease;
@@ -332,6 +345,7 @@ a.row:active {
 }
 
 .textarea {
+  background: var(--surface);
   min-height: 96px;
   resize: vertical;
   line-height: 1.35;
@@ -422,11 +436,11 @@ a.row:active {
 
 .search__input {
   width: 100%;
-  height: 40px;
+  height: 46px;
   padding: 0 36px 0 36px;
   border: 0;
-  border-radius: 12px;
-  background: var(--fill);
+  border-radius: var(--radius-control);
+  background: var(--surface);
   color: var(--text);
   font-size: 17px;
   -webkit-appearance: none;
@@ -454,9 +468,9 @@ a.row:active {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  padding: 2px;
-  border-radius: 10px;
-  background: var(--fill);
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--steel);
 }
 
 /* A control that has a list row to itself spans the whole row. */
@@ -467,12 +481,12 @@ a.row:active {
 .segmented__option {
   position: relative;
   z-index: 1;
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 6px;
-  border-radius: 8px;
-  color: var(--text);
+  border-radius: 5px;
+  color: var(--on-steel-2);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -480,28 +494,22 @@ a.row:active {
 }
 
 .segmented__option[aria-checked='true'] {
-  font-weight: 600;
+  color: var(--ink-green);
 }
 
 .segmented__thumb {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  border-radius: 5px;
+  background: var(--cream);
   transition: transform 0.26s var(--ease-sheet);
 }
 
-:root[data-theme='dark'] .segmented__thumb {
-  background: #636366;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .segmented__thumb {
-    background: #636366;
-  }
+/* A switch inside a card stays visible on the dark menu boards. */
+:is(.card, .group) .segmented {
+  background: var(--steel-2);
 }
 
 .segmented--large .segmented__option {
@@ -577,8 +585,8 @@ a.row:active {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
-  background: var(--fill);
+  border-radius: var(--radius-control);
+  background: var(--surface);
   color: var(--text);
   transition: transform 0.12s var(--ease-out), background-color 0.12s ease;
 }
@@ -595,15 +603,19 @@ a.row:active {
   height: 52px;
   border: 0;
   border-radius: var(--radius-control);
-  background: var(--fill);
+  background: var(--surface);
   color: var(--text);
-  font-family: var(--font-rounded);
+  font-family: var(--font-display);
   font-size: 26px;
   font-weight: 700;
   text-align: center;
   font-variant-numeric: tabular-nums;
   -webkit-appearance: none;
   appearance: none;
+}
+
+:is(.card, .group) :is(.stepper__btn, .stepper__input, .textarea) {
+  background: var(--fill);
 }
 
 /* Chips */
@@ -635,7 +647,7 @@ a.row:active {
   gap: 6px;
   min-height: 34px;
   padding: 0 13px;
-  border-radius: 17px;
+  border-radius: var(--radius-small);
   background: var(--surface);
   color: var(--text);
   font-size: 15px;
@@ -711,27 +723,24 @@ button.chip:active {
   max-width: 520px;
   min-height: 48px;
   padding: 8px 8px 8px 14px;
-  border-radius: 16px;
-  background: #1f1f24;
-  color: #ffffff;
+  border-radius: var(--radius-control);
+  background: var(--cream);
+  color: var(--ink-green);
+  font-weight: 600;
+  border: 3px solid var(--ink-green);
   font-size: 15px;
   line-height: 1.3;
   box-shadow: var(--shadow-float);
   animation: toast-in 0.32s var(--ease-sheet) both;
 }
 
-:root[data-theme='dark'] .toast {
-  background: #3a3a3e;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .toast {
-    background: #3a3a3e;
-  }
-}
-
 .toast__icon {
   flex: none;
+}
+
+/* Always on cream, in both themes. */
+.toast .icon--good {
+  color: #1e7d3a;
 }
 
 .toast__text {
@@ -743,11 +752,11 @@ button.chip:active {
   flex: none;
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  border-radius: 5px;
+  background: var(--mustard);
+  color: var(--ink-green);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 @keyframes toast-in {
@@ -859,15 +868,16 @@ button.chip:active {
 }
 
 .empty__emoji {
-  font-size: 34px;
+  font-size: 52px;
   line-height: 1;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 .empty__title {
   color: var(--text);
-  font-size: 17px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 400;
 }
 
 .spinner {
@@ -908,9 +918,10 @@ button.chip:active {
   justify-content: center;
   width: 42px;
   height: 42px;
-  border-radius: 12px;
-  background: var(--fill);
-  font-size: 23px;
+  border-radius: 5px;
+  background: var(--hatch, var(--fill));
+  color: var(--ink-green);
+  font-size: 24px;
   line-height: 1;
   overflow: hidden;
 }
@@ -924,8 +935,8 @@ button.chip:active {
 .avatar--large {
   width: 64px;
   height: 64px;
-  border-radius: 18px;
-  font-size: 36px;
+  border-radius: 7px;
+  font-size: 40px;
 }
 
 .food {
@@ -995,61 +1006,92 @@ button.food__main:active {
 }
 
 /* --- Data visualisation --------------------------------------------------------- */
-.ring {
-  position: relative;
+/* The kitchen scale: a paper dial in an enamel frame, the same day and night. */
+.scale {
+  width: 100%;
+  max-width: 330px;
+  margin: -10px auto 0;
+}
+
+.scale svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scale__frame {
+  fill: var(--mustard);
+}
+
+.scale__plate {
+  fill: var(--paper);
+}
+
+.scale__over {
+  fill: none;
+  stroke: var(--ketchup);
+  stroke-width: 9;
+}
+
+.scale__tick {
+  stroke: var(--ink);
+}
+
+.scale text {
+  fill: var(--ink);
+  font-family: var(--font);
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.scale text.scale__value {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.scale__needle {
+  stroke: var(--ketchup);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transform-box: view-box;
+  transform-origin: 150px 150px;
+  transition: transform 0.9s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+/* Sauce bottles for the macros */
+.bottle {
   flex: none;
 }
 
-.ring svg {
-  display: block;
-  transform: rotate(-90deg);
+.bottle__body {
+  fill: var(--cream);
 }
 
-.ring__track {
-  stroke: var(--fill);
+.bottle__sauce,
+.bottle__cap {
+  fill: var(--sauce);
 }
 
-.ring__segment {
-  transition: stroke-dasharray 0.6s var(--ease-out), stroke-dashoffset 0.6s var(--ease-out);
+.bottle__sauce {
+  transition: transform 0.7s var(--ease-out);
 }
 
-.ring__center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  pointer-events: none;
-}
-
-.ring__value {
-  font-family: var(--font-rounded);
-  font-size: 38px;
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ring__label {
-  margin-top: 4px;
-  color: var(--text-2);
-  font-size: 13px;
+.bottle__shine {
+  fill: #ffffff;
+  opacity: 0.45;
 }
 
 .meter {
   position: relative;
-  height: 8px;
-  border-radius: 4px;
+  height: 10px;
+  border-radius: 2px;
   background: var(--fill);
   overflow: hidden;
 }
 
 .meter--thin {
-  height: 6px;
-  border-radius: 3px;
+  height: 7px;
+  border-radius: 2px;
 }
 
 .meter__fill {
@@ -1058,18 +1100,19 @@ button.food__main:active {
   bottom: 0;
   left: 0;
   min-width: 0;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 2px 2px 0;
   background: var(--meter-color, var(--series));
   transition: width 0.5s var(--ease-out), background-color 0.2s ease;
 }
 
-/* A tick at 100% so "over the limit" reads without relying on colour. */
-.meter__limit {
+/* Only the part past the limit turns red, after a gap that marks 100%. */
+.meter__excess {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 2px;
-  background: var(--surface);
+  right: 0;
+  border-left: 3px solid var(--surface);
+  background: var(--critical);
 }
 
 @supports (background: color-mix(in srgb, red 10%, white)) {
@@ -1157,12 +1200,12 @@ button.food__main:active {
 }
 
 .stat__value {
-  font-family: var(--font-rounded);
-  font-size: 24px;
+  word-spacing: -0.2em;
+  font-family: var(--font-display);
+  font-size: 27px;
   line-height: 1.15;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.2px;
 }
 
 .stat__value small {
@@ -1253,9 +1296,10 @@ button.food__main:active {
   z-index: 3;
   transform: translate(-50%, 0);
   padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  box-shadow: var(--shadow-float);
+  border-radius: 5px;
+  background: var(--cream);
+  color: var(--ink-green);
+  border: 2px solid var(--ink-green);
   font-size: 13px;
   line-height: 1.3;
   white-space: nowrap;
@@ -1311,8 +1355,8 @@ button.food__main:active {
 .stacked {
   display: flex;
   gap: 2px;
-  height: 14px;
-  border-radius: 4px;
+  height: 22px;
+  border-radius: 3px;
   overflow: hidden;
 }
 
@@ -1331,7 +1375,7 @@ button.food__main:active {
   padding: 9px 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  border-top: 0.5px solid var(--separator);
+  border-top: 1px solid var(--separator);
 }
 
 .data-table thead th {
@@ -1368,7 +1412,7 @@ button.food__main:active {
   top: 0;
   left: 16px;
   right: 0;
-  height: 0.5px;
+  height: 1px;
   background: var(--separator);
 }
 
@@ -1411,4 +1455,249 @@ button.food__main:active {
 .nutri__head span {
   min-width: 72px;
   text-align: right;
+}
+
+/* --- The snack wall: foods behind hatches ------------------------------------ */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px;
+  border-radius: 7px;
+  background: var(--steel);
+}
+
+@media (min-width: 520px) {
+  .wall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.hatch {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  border-radius: 3px;
+  background: var(--cream);
+  color: var(--ink-green);
+  overflow: hidden;
+}
+
+.hatch__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.hatch__main:focus-visible {
+  outline-color: var(--ketchup);
+  outline-offset: -3px;
+}
+
+.hatch__window {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 78px;
+  overflow: hidden;
+  background: var(--hatch, var(--mustard));
+  font-size: 46px;
+  line-height: 1;
+  perspective: 300px;
+}
+
+.hatch__window img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hatch__letter {
+  font-family: var(--font-display);
+  font-size: 40px;
+}
+
+/* The little glass door. It flips up while you press. */
+.hatch__window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 22%,
+    rgba(255, 255, 255, 0.24) 22% 32%,
+    transparent 32% 37%,
+    rgba(255, 255, 255, 0.24) 37% 40%,
+    transparent 40%
+  );
+  transform-origin: top;
+  transition: transform 0.22s var(--ease-out);
+}
+
+.hatch__main:active .hatch__window::after {
+  background-color: rgba(255, 255, 255, 0.3);
+  transform: rotateX(70deg);
+}
+
+.hatch__star {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 1;
+  padding: 3px;
+  border-radius: 4px;
+  background: var(--ink-green);
+  color: var(--mustard);
+}
+
+.hatch__label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 7px 6px;
+}
+
+.hatch__name {
+  font-size: 13.5px;
+  line-height: 1.2;
+  font-weight: 700;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.hatch__foot {
+  margin-top: auto;
+  padding-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.25;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.hatch__foot span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* With an add button in the corner, the text keeps clear of it. */
+.hatch--add .hatch__label {
+  min-height: 80px;
+}
+
+.hatch--add .hatch__foot {
+  padding-right: 34px;
+}
+
+.hatch__add {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 5px;
+  background: #d4351f;
+  color: #ffffff;
+  transition: transform 0.1s ease;
+}
+
+.hatch__add:active {
+  transform: scale(0.88);
+}
+
+/* --- Receipts ------------------------------------------------------------------ */
+.receipt {
+  margin-top: -1px;
+  --teeth: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% / 14px 100%;
+  padding: 14px 14px 24px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-receipt);
+  font-size: 14px;
+  font-weight: 500;
+  -webkit-mask: var(--teeth);
+  mask: var(--teeth);
+}
+
+.receipt__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 70px;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  line-height: 1.35;
+}
+
+.receipt__line > :nth-child(n + 2) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+button.receipt__line {
+  min-height: 44px;
+  align-content: center;
+}
+
+button.receipt__line:active {
+  background: rgba(28, 28, 26, 0.09);
+}
+
+button.receipt__line:focus-visible {
+  outline-color: var(--ketchup);
+}
+
+.receipt__line--head {
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+
+.receipt__line--total {
+  margin-top: 6px;
+  padding-top: 9px;
+  border-top: 2px dashed var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.receipt__amount {
+  display: block;
+  color: #5b574c;
+  font-size: 12px;
+}
+
+.receipt__empty {
+  padding: 14px 4px 10px;
+  text-align: center;
+  line-height: 1.45;
+}
+
+/* --- The enamel sign ------------------------------------------------------------- */
+.sign {
+  display: inline-block;
+  margin: 5px 5px 5px 6px;
+  padding: 8px 14px 10px 13px;
+  border-radius: 6px;
+  background: var(--ketchup);
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 25px;
+  line-height: 1;
+  box-shadow: 0 0 0 2.5px var(--cream), 0 0 0 5px var(--ketchup);
+  transform: rotate(-2deg);
+}
+
+.sign--large {
+  font-size: 42px;
+  padding: 13px 22px 17px 21px;
 }

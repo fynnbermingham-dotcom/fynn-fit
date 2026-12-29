@@ -68,15 +68,13 @@ export function remainingText(view: NutrientView, progress: GoalProgress, kind: 
   return `${formatNutrient(view, progress.remaining)} ${kind === 'limit' ? 'left' : 'to go'}`;
 }
 
-/** CSS colour for a meter, by job: status for limits, identity otherwise. */
 /**
  * Bar colour for a goal meter. Rows with an identity colour (the macros) keep
- * it, so blue always means protein, and only turn red once over a limit. Other
- * rows use the series colour, with amber near a limit and red over it. Every
- * status also has an icon and a label next to the bar, never colour alone.
+ * it. Other rows use the series colour, with amber near a limit. Over a limit
+ * the meter itself paints only the excess red. Every status also has an icon
+ * and a label next to the bar, never colour alone.
  */
 export function meterColor(status: GoalStatus, kind: GoalKind | undefined, identity?: string): string {
-  if (kind === 'limit' && status === 'over') return 'var(--critical)';
   if (identity) return identity;
   if (kind === 'limit' && status === 'near') return 'var(--warning)';
   return 'var(--series)';

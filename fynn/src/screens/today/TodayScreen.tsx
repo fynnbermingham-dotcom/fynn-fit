@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AI_SCANNING_ENABLED } from '@/services/features';
-import { defaultPortion, goalProgress, macroEnergy } from '@/domain/calc';
+import { defaultPortion, goalProgress } from '@/domain/calc';
 import {
   addDays,
   formatDayLabel,
@@ -18,6 +18,7 @@ import { KJ_PER_KCAL } from '@/domain/nutrients';
 import { MEAL_TYPES, type FoodProduct, type MealType, type NutrientKey } from '@/domain/types';
 import { formatMoney, formatNumber } from '@/domain/units';
 import { backupDue, snoozeBackupReminder } from '@/services/backupReminder';
+import { haptic } from '@/services/haptics';
 import { isEmbedded, isIOS, isStandalone, prefersReducedMotion } from '@/services/platform';
 import { navigate } from '@/state/router';
 import {
@@ -30,17 +31,25 @@ import {
 } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { toast } from '@/state/toast';
-import { CalorieRing, Meter, MeterRow, StatusBadge } from '@/ui/charts';
+import { KitchenScale, MeterRow, SauceBottle } from '@/ui/charts';
 import { Banner, Segmented } from '@/ui/controls';
-import { Avatar, EntryRow } from '@/ui/food';
+import { Hatch, ReceiptLine } from '@/ui/food';
 import { formatNutrient, formatNutrientNumber, remainingText } from '@/ui/format';
 import { Icon } from '@/ui/Icon';
+import { Sign } from '@/ui/Logo';
 
 const MACROS = [
   { key: 'protein', label: 'Protein', color: 'var(--protein)' },
   { key: 'carbs', label: 'Carbs', color: 'var(--carbs)' },
   { key: 'fat', label: 'Fat', color: 'var(--fat)' },
 ] as const;
+
+const EMPTY_MEAL: Record<MealType, string> = {
+  breakfast: 'No breakfast on the bill yet.',
+  lunch: 'No lunch on the bill yet.',
+  dinner: 'No dinner on the bill yet.',
+  snacks: 'No snacks on the bill. For now.',
+};
 
 const INSTALL_HINT_KEY = 'fynn.installHintDismissed';
 
@@ -69,15 +78,7 @@ function DayHeader({ date, today }: { date: ISODate; today: ISODate }) {
   return (
     <header className="large-header">
       <div className="large-header__row">
-        <h1 className="large-title">
-          {date === today ? (
-            label
-          ) : (
-            <button type="button" onClick={() => setDate(today)} aria-label={`${label}. Go to today`}>
-              {label}
-            </button>
-          )}
-        </h1>
+        <Sign />
         <div className="date-nav">
           <button type="button" className="icon-btn" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}>
             <Icon name="chevron-left" size={24} strokeWidth={2.4} />
@@ -105,7 +106,18 @@ function DayHeader({ date, today }: { date: ISODate; today: ISODate }) {
           </button>
         </div>
       </div>
-      <p className="large-header__sub">{relative ? formatLongDate(date) : fromISODate(date).getFullYear()}</p>
+      <div className="today-title">
+        <h1 className="large-title">
+          {date === today ? (
+            label
+          ) : (
+            <button type="button" onClick={() => setDate(today)} aria-label={`${label}. Go to today`}>
+              {label}
+            </button>
+          )}
+        </h1>
+        <p className="large-header__sub">{relative ? formatLongDate(date) : fromISODate(date).getFullYear()}</p>
+      </div>
       <div className="week-strip" role="group" aria-label="This week">
         {days.map((day) => {
           const future = day > today;
@@ -128,7 +140,6 @@ function DayHeader({ date, today }: { date: ISODate; today: ISODate }) {
               <span className="week-day__num" aria-hidden="true">
                 {fromISODate(day).getDate()}
               </span>
-              <span className="week-day__dot" aria-hidden="true" />
             </button>
           );
         })}
@@ -138,10 +149,10 @@ function DayHeader({ date, today }: { date: ISODate; today: ISODate }) {
 }
 
 // ---------------------------------------------------------------------------
-// Energy ring, macros and the day's spend
+// The kitchen scale, the day's totals and the macro bottles
 // ---------------------------------------------------------------------------
 
-function HeroCard({ date }: { date: ISODate }) {
+function ScalePanel({ date }: { date: ISODate }) {
   const summary = useDaySummary(date);
   const goals = useApp((state) => state.goals);
   const energyUnit = useApp((state) => state.settings.energyUnit);
@@ -149,51 +160,26 @@ function HeroCard({ date }: { date: ISODate }) {
   const views = useNutrientViews();
 
   const factor = energyUnit === 'kJ' ? KJ_PER_KCAL : 1;
-  const consumedKcal = summary.totals.energy ?? 0;
+  const consumed = (summary.totals.energy ?? 0) * factor;
   const goalKcal = goals.nutrients.energy?.amount;
-  const macro = macroEnergy(summary.totals);
-  const segments = [
-    { key: 'protein', label: 'Protein', value: macro.protein, color: 'var(--protein)' },
-    { key: 'carbs', label: 'Carbs', value: macro.carbs, color: 'var(--carbs)' },
-    { key: 'fat', label: 'Fat', value: macro.fat, color: 'var(--fat)' },
-    { key: 'alcohol', label: 'Alcohol', value: macro.alcohol, color: 'var(--neutral-mark)' },
-  ];
+  const goal = goalKcal !== undefined ? goalKcal * factor : undefined;
 
   return (
-    <section className="card" aria-label="Energy and macros">
-      <div className="hero">
-        <CalorieRing
-          consumed={consumedKcal * factor}
-          goal={goalKcal !== undefined ? goalKcal * factor : undefined}
-          unit={energyUnit}
-          segments={segments}
-        />
-        <div className="hero__stats">
-          <div>
-            <div className="hero-stat__label">Eaten</div>
-            <div className="hero-stat__value">
-              {formatNumber(consumedKcal * factor, 0)} <small>{energyUnit}</small>
-            </div>
-          </div>
-          <div>
-            <div className="hero-stat__label">Daily goal</div>
-            {goalKcal !== undefined ? (
-              <div className="hero-stat__value">
-                {formatNumber(goalKcal * factor, 0)} <small>{energyUnit}</small>
-              </div>
-            ) : (
-              <button type="button" className="card__link" onClick={() => navigate.push({ name: 'goals' })}>
-                Set a goal
-              </button>
-            )}
-          </div>
-          <div>
-            <div className="hero-stat__label">Spent</div>
-            <div className="hero-stat__value">{formatMoney(summary.cost, currency)}</div>
-          </div>
-        </div>
+    <section aria-label="Energy and macros">
+      <KitchenScale consumed={consumed} goal={goal} unit={energyUnit} />
+      <div className="scale-line">
+        {goal !== undefined ? (
+          <span>
+            {formatNumber(consumed, 0)} of {formatNumber(goal, 0)} {energyUnit} eaten
+          </span>
+        ) : (
+          <button type="button" className="card__link" onClick={() => navigate.push({ name: 'goals' })}>
+            Set a daily goal
+          </button>
+        )}
+        <span>{formatMoney(summary.cost, currency)} spent</span>
       </div>
-      <div className="hero__macros">
+      <div className="bottles">
         {MACROS.map((item) => {
           const key: NutrientKey = item.key;
           const view = views(key);
@@ -201,6 +187,13 @@ function HeroCard({ date }: { date: ISODate }) {
           const goal = goals.nutrients[key];
           const progress = goalProgress(value, goal);
           const over = progress.status === 'over';
+          const note = !goal
+            ? 'no goal set'
+            : over
+              ? `${formatNumber(progress.over, 0)} g over`
+              : progress.status === 'met'
+                ? 'target met'
+                : `${formatNumber(progress.remaining, 0)} g ${goal.kind === 'limit' ? 'left' : 'to go'}`;
           return (
             <button
               key={item.key}
@@ -209,28 +202,11 @@ function HeroCard({ date }: { date: ISODate }) {
               onClick={() => navigate.push({ name: 'nutrient', nutrient: key })}
               aria-label={`${item.label}: ${formatNutrient(view, value)}${goal ? ` of ${formatNutrient(view, goal.amount)}` : ''}. ${remainingText(view, progress, goal?.kind)}`}
             >
-              <span className="macro__label">
-                <span className="swatch" style={{ '--swatch': item.color } as CSSProperties} />
-                {item.label}
-              </span>
-              <span className="macro__value">
-                {formatNutrientNumber(view, value)}
-                {goal ? <small> / {formatNutrient(view, goal.amount)}</small> : <small> {view.unit}</small>}
-              </span>
-              <Meter
-                ratio={goal ? progress.ratio : 0}
-                color={over ? 'var(--critical)' : item.color}
-                thin
-                showLimit={goal?.kind === 'limit'}
-              />
-              <span className="macro__note">
-                {over ? (
-                  <StatusBadge status="over" kind="limit" text={`${formatNutrient(view, progress.over)} over`} />
-                ) : progress.status === 'met' ? (
-                  <StatusBadge status="met" kind="target" />
-                ) : (
-                  remainingText(view, progress, goal?.kind)
-                )}
+              <SauceBottle ratio={goal ? progress.ratio : 0} over={over} color={item.color} />
+              <span>
+                <span className="macro__label">{item.label}</span>
+                <span className="macro__value">{formatNumber(value, 0)} g</span>
+                <span className="macro__note">{note}</span>
               </span>
             </button>
           );
@@ -241,7 +217,7 @@ function HeroCard({ date }: { date: ISODate }) {
 }
 
 // ---------------------------------------------------------------------------
-// Meals: segmented tabs plus a swipeable pager
+// Meals: a receipt per meal in a swipeable pager
 // ---------------------------------------------------------------------------
 
 function MealsCard({ date, meal, onMealChange }: { date: ISODate; meal: MealType; onMealChange(meal: MealType): void }) {
@@ -304,9 +280,10 @@ function MealsCard({ date, meal, onMealChange }: { date: ISODate; meal: MealType
   };
 
   return (
-    <section className="card card--flush" aria-label="Meals">
+    <section aria-label="Meals">
       <div className="meals__head">
         <Segmented
+          tabs
           label="Meal"
           value={meal}
           onChange={select}
@@ -338,41 +315,42 @@ function MealsCard({ date, meal, onMealChange }: { date: ISODate; meal: MealType
               aria-hidden={type !== meal}
               inert={type !== meal}
             >
-              {items.length > 0 ? (
-                <>
-                  <div className="meal-page__summary">
-                    <span>
-                      <strong>
-                        {formatNumber(energy, 0)} {energyUnit}
-                      </strong>{' '}
-                      · {items.length} {items.length === 1 ? 'item' : 'items'}
-                    </span>
-                    {cost > 0 ? <span>{formatMoney(cost, currency)}</span> : null}
-                  </div>
-                  <div>
-                    {items.map((entry) => {
-                      const product = entry.productId ? products.get(entry.productId) : undefined;
-                      return (
-                        <EntryRow
-                          key={entry.id}
-                          entry={entry}
-                          energyUnit={energyUnit}
-                          currency={currency}
-                          servingLabel={product?.serving.label}
-                          image={product?.image}
-                          onOpen={() => navigate.sheet({ name: 'entry', entryId: entry.id })}
-                        />
-                      );
-                    })}
-                  </div>
-                </>
-              ) : (
-                <p className="meal-page__empty">Nothing logged for {MEAL_LABELS[type].toLowerCase()} yet.</p>
-              )}
+              <div className="receipt">
+                {items.length > 0 ? (
+                  <>
+                    <div className="receipt__line receipt__line--head">
+                      <span>
+                        {items.length} {items.length === 1 ? 'item' : 'items'}
+                      </span>
+                      <span>{energyUnit}</span>
+                      <span>paid</span>
+                    </div>
+                    {items.map((entry) => (
+                      <ReceiptLine
+                        key={entry.id}
+                        entry={entry}
+                        energyUnit={energyUnit}
+                        currency={currency}
+                        servingLabel={entry.productId ? products.get(entry.productId)?.serving.label : undefined}
+                        onOpen={() => navigate.sheet({ name: 'entry', entryId: entry.id })}
+                      />
+                    ))}
+                    <div className="receipt__line receipt__line--total">
+                      <span>Total</span>
+                      <span>{formatNumber(energy, 0)}</span>
+                      <span>{cost > 0 ? formatMoney(cost, currency) : '–'}</span>
+                    </div>
+                  </>
+                ) : (
+                  <p className="receipt__empty">
+                    {EMPTY_MEAL[type]}
+                  </p>
+                )}
+              </div>
               <div className="meal-page__add">
                 <button
                   type="button"
-                  className="btn btn--tinted"
+                  className="btn btn--primary"
                   onClick={() => navigate.sheet({ name: 'addFood', target: { meal: type, date } })}
                 >
                   <Icon name="plus" size={20} strokeWidth={2.4} />
@@ -380,11 +358,11 @@ function MealsCard({ date, meal, onMealChange }: { date: ISODate; meal: MealType
                 </button>
                 <button
                   type="button"
-                  className="btn btn--tinted btn--inline"
+                  className="btn btn--primary btn--inline"
                   aria-label={`Scan food for ${MEAL_LABELS[type].toLowerCase()}`}
                   onClick={() => navigate.push({ name: 'scan', target: { meal: type, date } })}
                 >
-                  <Icon name="scan" size={22} strokeWidth={2.2} />
+                  <Icon name="barcode" size={24} strokeWidth={2.2} />
                 </button>
               </div>
             </div>
@@ -401,6 +379,7 @@ function MealsCard({ date, meal, onMealChange }: { date: ISODate; meal: MealType
 
 function QuickLogRow({ date, meal }: { date: ISODate; meal: MealType }) {
   const products = useApp((state) => state.products);
+  const energyUnit = useApp((state) => state.settings.energyUnit);
   const suggestions = useMemo(() => {
     const favorites = products.filter((product) => product.favorite);
     const recent = products
@@ -411,25 +390,26 @@ function QuickLogRow({ date, meal }: { date: ISODate; meal: MealType }) {
 
   if (suggestions.length === 0) return null;
   return (
-    <section aria-label="Log again" className="stack stack--tight">
+    <section aria-label="Grab again" className="stack stack--tight">
       <div className="section-head">
-        <h2 className="section-title">Log again</h2>
-        <span className="card__meta">to {MEAL_LABELS[meal].toLowerCase()}</span>
+        <h2 className="section-title">Grab again</h2>
+        <span className="section-note">adds to {MEAL_LABELS[meal].toLowerCase()}</span>
       </div>
       <div className="chips-scroll">
-        {suggestions.map((product) => (
-          <button
-            key={product.id}
-            type="button"
-            className="quick-chip"
-            onClick={() => quickLog(product, meal, date)}
-            aria-label={`Log ${product.name} to ${MEAL_LABELS[meal].toLowerCase()}`}
-          >
-            <Avatar emoji={product.emoji} image={product.image} name={product.name} />
-            <span className="quick-chip__name">{product.name}</span>
-            <Icon name="plus" size={16} strokeWidth={2.6} className="quick-chip__plus" />
-          </button>
-        ))}
+        <div className="wall wall--strip">
+          {suggestions.map((product) => (
+            <Hatch
+              key={product.id}
+              product={product}
+              energyUnit={energyUnit}
+              openLabel={`Log ${product.name} to ${MEAL_LABELS[meal].toLowerCase()}`}
+              onOpen={() => {
+                haptic('success');
+                quickLog(product, meal, date);
+              }}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -584,7 +564,7 @@ function DemoNotice() {
   if (!hasDemo) return null;
   return (
     <div className="demo-strip" role="note">
-      <Icon name="sparkles" size={18} className="demo-strip__icon" />
+      <Icon name="info" size={20} className="demo-strip__icon" />
       <p className="demo-strip__text">
         <strong>Demo data.</strong> Two weeks of example meals. Removing it keeps your own entries.
       </p>
@@ -649,7 +629,7 @@ function InstallNotice() {
   return (
     <Banner
       tone="info"
-      title="Add Fynn to your Home Screen"
+      title="Add Chapsels to your Home Screen"
       action={
         <div className="btn-row">
           <button type="button" className="btn btn--small btn--tinted" onClick={() => navigate.push({ name: 'install' })}>
@@ -704,7 +684,8 @@ export function TodayScreen() {
         <InstallNotice />
         <BackupNotice />
         <DemoNotice />
-        <HeroCard date={date} />
+        <ScalePanel date={date} />
+        <QuickLogRow date={date} meal={meal} />
         <div className={AI_SCANNING_ENABLED ? 'quick-actions' : 'quick-actions quick-actions--4'}>
           <button
             type="button"
@@ -724,7 +705,7 @@ export function TodayScreen() {
               className="quick-action"
               onClick={() => navigate.push({ name: 'importMeal', target: { meal, date } })}
             >
-              <Icon name="sparkles" size={24} />
+              <Icon name="receipt" size={24} />
               <span className="quick-action__label">From Claude</span>
             </button>
           )}
@@ -738,7 +719,6 @@ export function TodayScreen() {
           </button>
         </div>
         <MealsCard date={date} meal={meal} onMealChange={setMeal} />
-        <QuickLogRow date={date} meal={meal} />
         <WatchListCard date={date} />
         <SpendingCard date={date} />
       </div>

@@ -44,7 +44,7 @@ export function ImportMealPage({ target }: { target?: LogTarget }) {
       setText(clip);
       open(clip);
     } catch {
-      setError('Fynn could not read the clipboard. Tap the box below, choose Paste, then tap Check the meal.');
+      setError('Chapsels could not read the clipboard. Tap the box below, choose Paste, then tap Check the meal.');
     }
   };
 
@@ -54,7 +54,7 @@ export function ImportMealPage({ target }: { target?: LogTarget }) {
         <h2 className="card__title">How it works</h2>
         <ol className="steps">
           <li>
-            In your Claude project chat, send a photo of your meal and ask for a <strong>Fynn meal code</strong>.
+            In your Claude project chat, send a photo of your meal and ask for a <strong>Chapsels meal code</strong>.
           </li>
           <li>
             Tap <strong>Copy</strong> on the code block Claude writes.
@@ -101,7 +101,7 @@ export function ImportMealPage({ target }: { target?: LogTarget }) {
         </button>
       </form>
       <p className="hint">
-        The code stays on this phone. Fynn does not send your photos or meals anywhere and needs no API key.
+        The code stays on this phone. Chapsels does not send your photos or meals anywhere and needs no API key.
       </p>
     </Page>
   );

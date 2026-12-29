@@ -4,7 +4,7 @@ import { useApp } from '@/state/store';
 import { toast } from '@/state/toast';
 import { Banner } from '@/ui/controls';
 import { Icon, type IconName } from '@/ui/Icon';
-import { Logo } from '@/ui/Logo';
+import { Sign } from '@/ui/Logo';
 import { Sheet } from '@/ui/overlay';
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
@@ -15,7 +15,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
   },
   {
     icon: 'flask',
-    title: 'Every nutrient, not just calories',
+    title: 'More than calories',
     text: 'Macros, salt, minerals, vitamins, additives and anything you add yourself, such as caffeine.',
   },
   {
@@ -25,8 +25,8 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
   },
   {
     icon: 'lock',
-    title: 'Private by design',
-    text: 'Everything stays on this phone. Export a backup whenever you like.',
+    title: 'It stays on your phone',
+    text: 'No account, no server. Export a backup whenever you like.',
   },
 ];
 
@@ -59,9 +59,10 @@ export function WelcomeSheet() {
       }
     >
       <div className="welcome">
-        <Logo size={76} className="welcome__logo" />
-        <h2 className="welcome__title">Welcome to Fynn</h2>
-        <p className="welcome__text">Track what you eat, what is in it and what it costs.</p>
+        <h2 className="welcome__sign">
+          <Sign large />
+        </h2>
+        <p className="welcome__text">Grab a food from the wall, and see what is left on the scale and what it cost.</p>
         <div className="feature-list">
           {FEATURES.map((feature) => (
             <div key={feature.title} className="feature">
@@ -78,7 +79,7 @@ export function WelcomeSheet() {
           ))}
         </div>
         {suggestInstall ? (
-          <Banner tone="info" title="Tip: add Fynn to your Home Screen first">
+          <Banner tone="info" title="Tip: add Chapsels to your Home Screen first">
             Safari and the Home Screen app keep separate data. Tap Share, then “Add to Home Screen”, and start logging
             there.
           </Banner>
