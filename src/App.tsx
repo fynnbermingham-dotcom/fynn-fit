@@ -1,25 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { PlannerScreen } from '@/screens/planner/PlannerScreen';
-import { LibraryScreen } from '@/screens/library/LibraryScreen';
+import { LogScreen } from '@/screens/log/LogScreen';
 import { RouteView } from '@/screens/routes';
-import { SettingsScreen } from '@/screens/settings/SettingsScreen';
 import { TodayScreen } from '@/screens/today/TodayScreen';
+import { WeekScreen } from '@/screens/week/WeekScreen';
 import { haptic } from '@/services/haptics';
 import { usePlayer } from '@/state/player';
 import { navigate, useRouter, type Overlay, type TabId } from '@/state/router';
 import { useApp } from '@/state/store';
 import { DialogHost } from '@/ui/confirm';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
-import { Icon, type IconName } from '@/ui/Icon';
 import { Logo } from '@/ui/Logo';
 import { OverlayContext, type OverlayContextValue } from '@/ui/overlay';
 import { ToastHost } from '@/ui/Toast';
 
-const TAB_ITEMS: { id: TabId; label: string; icon: IconName }[] = [
-  { id: 'today', label: 'Today', icon: 'today' },
-  { id: 'planner', label: 'Planner', icon: 'calendar' },
-  { id: 'library', label: 'Library', icon: 'library' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
+const TAB_ITEMS: { id: TabId; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'week', label: 'Week' },
+  { id: 'log', label: 'Log' },
 ];
 
 function scrollActiveScreenToTop() {
@@ -41,51 +38,28 @@ function TabButton({ item, active }: { item: (typeof TAB_ITEMS)[number]; active:
         navigate.tab(item.id);
       }}
     >
-      <Icon name={item.icon} size={26} strokeWidth={active ? 2.3 : 1.9} />
-      <span>{item.label}</span>
+      {item.label}
     </button>
   );
 }
 
 function TabBar() {
   const tab = useRouter((state) => state.tab);
-  const [first, second, third, fourth] = TAB_ITEMS as [
-    (typeof TAB_ITEMS)[number],
-    (typeof TAB_ITEMS)[number],
-    (typeof TAB_ITEMS)[number],
-    (typeof TAB_ITEMS)[number],
-  ];
   return (
     <nav className="tabbar" aria-label="Main">
-      <TabButton item={first} active={tab === first.id} />
-      <TabButton item={second} active={tab === second.id} />
-      <div className="tabbar__scan-slot">
-        <button
-          type="button"
-          className="tabbar__scan"
-          aria-label="Start a workout"
-          onClick={() => {
-            haptic('tap');
-            navigate.sheet({ name: 'start' });
-          }}
-        >
-          <Icon name="play" size={26} strokeWidth={2.2} filled />
-        </button>
-      </div>
-      <TabButton item={third} active={tab === third.id} />
-      <TabButton item={fourth} active={tab === fourth.id} />
+      {TAB_ITEMS.map((item) => (
+        <TabButton key={item.id} item={item} active={tab === item.id} />
+      ))}
     </nav>
   );
 }
 
 function ActiveTab({ tab }: { tab: TabId }) {
   switch (tab) {
-    case 'planner':
-      return <PlannerScreen />;
-    case 'library':
-      return <LibraryScreen />;
-    case 'settings':
-      return <SettingsScreen />;
+    case 'week':
+      return <WeekScreen />;
+    case 'log':
+      return <LogScreen />;
     default:
       return <TodayScreen />;
   }

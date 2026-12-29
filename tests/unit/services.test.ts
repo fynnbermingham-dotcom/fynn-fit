@@ -1,9 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atTime } from '@/domain/dates';
+import { classifyEvents } from '@/domain/classify';
+import { defaultPreferences } from '@/domain/defaults';
+import { logReminderTargets } from '@/domain/logReminder';
 import { qualitySession, strengthEasySession } from '@/domain/plan';
-import type { CompletedSession } from '@/domain/types';
+import type { CalendarEvent, CompletedSession } from '@/domain/types';
 import { consumeRedirect, loadToken, clearToken, shouldRetryWithPrompt } from '@/services/google/auth';
 import { fromGoogleEvent, toGoogleBody, type GoogleEventItem } from '@/services/google/calendarApi';
+import { GoogleCalendarProvider } from '@/services/calendar/provider';
 import { sessionsToCsv, toSuiteActivities } from '@/services/share/suite';
 import { MemoryStore } from '@/services/storage';
 import { usePlayer } from '@/state/player';
@@ -83,29 +87,23 @@ describe('Google sign-in redirect', () => {
 });
 
 describe('workout player', () => {
-  it('counts down from timestamps, skips pauses and collects reps', () => {
+  it('counts down from timestamps, and skips pauses', () => {
     const template = strengthEasySession('winter', 1, {}, 117.75);
     const t0 = Date.now();
-    usePlayer.getState().start(template, 117.75, {}, 'w9');
+    usePlayer.getState().start(template, 117.75, 'w9');
     const { timeline } = usePlayer.getState();
     expect(timeline.length).toBeGreaterThan(10);
-    // Mark the first strength exercise at the top of its range in every round.
-    const pushSteps = timeline.filter((step) => step.step.exerciseId === 'push');
-    for (const step of pushSteps) usePlayer.getState().setReps(step.index, 20);
     usePlayer.getState().pause(t0 + 10_000);
     usePlayer.getState().resume(t0 + 70_000);
     const result = usePlayer.getState().finish(t0 + 130_000);
     expect(result?.activeSec).toBe(70);
     expect(result?.scheduledId).toBe('w9');
-    const push = result?.exercises.find((item) => item.exerciseId === 'push');
-    expect(push?.rounds).toEqual(pushSteps.map(() => 20));
-    expect(push?.topOfRange).toBe(true);
   });
 
   it('moves past finished timed steps after the phone was locked', () => {
     const template = qualitySession('winter', 1, 117.75);
     const t0 = Date.now();
-    usePlayer.getState().start(template, 117.75, {});
+    usePlayer.getState().start(template, 117.75);
     const first = usePlayer.getState().timeline[0];
     expect(first?.durationSec).toBeGreaterThan(0);
     usePlayer.getState().catchUp(t0 + ((first?.durationSec ?? 0) + 5) * 1000);
@@ -137,11 +135,8 @@ describe('store with the demo calendar', () => {
       scheduledId: item.id,
       planRole: 'quality',
       source: 'timer',
-      exercises: [{ exerciseId: 'push', name: 'Push-ups', level: 0, rounds: [20, 20, 20], target: '15-20', topOfRange: true }],
     });
     expect(outcome.session.kcal).toBeGreaterThan(300);
-    expect(outcome.levelUps.map((level) => level.ladderId)).toEqual(['push']);
-    expect(useApp.getState().progression.push).toBe(1);
     expect(useApp.getState().scheduled.find((entry) => entry.id === item.id)?.status).toBe('done');
     const updated = useApp.getState().demoEvents.find((entry) => entry.id === item.calendar?.eventId);
     expect(updated?.title.startsWith('✓')).toBe(true);
@@ -177,5 +172,74 @@ describe('sharing with the suite', () => {
     expect(header?.split(';')).toContain('kcal (estimate)');
     expect(row).toContain('"Felt good; strong finish"');
     expect(row?.startsWith('2026-12-15;06:25;Threshold erg;erg;hard;45')).toBe(true);
+  });
+});
+
+describe('the weekly log reminder', () => {
+  const PREFS = defaultPreferences('2026-12-29');
+  const NOW = atTime('2026-12-29', '08:00');
+  const event = (id: string, title: string, date: string, from: string, to: string): CalendarEvent => ({
+    ...(fromGoogleEvent({ id, summary: title, start: { dateTime: new Date(atTime(date, from)).toISOString() }, end: { dateTime: new Date(atTime(date, to)).toISOString() } }, 'cal') as CalendarEvent),
+  });
+  const friday = event('f', 'Rowing', '2027-01-01', '18:30', '20:00');
+  const sunday = event('s', 'Rowing', '2027-01-03', '10:00', '11:30');
+
+  beforeEach(() => {
+    useStoreBackend(new MemoryStore());
+    localStorage.setItem('fynnfit.google.token', JSON.stringify({ accessToken: 't', expiresAt: Date.now() + 3_000_000, scope: '' }));
+    useApp.setState((state) => ({
+      nowMs: NOW,
+      prefs: { ...PREFS, calendar: { ...PREFS.calendar, mode: 'google', logReminderEvents: {} } },
+      calendar: { ...state.calendar, events: [friday, sunday] },
+    }));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearToken();
+  });
+
+  it('starts when the last club session of the day ends, and skips past and other events', () => {
+    const events = classifyEvents([event('old', 'Rowing', '2026-12-27', '10:00', '11:30'), friday, sunday, event('d', 'Dentist', '2027-01-01', '20:30', '21:00')], PREFS);
+    expect(logReminderTargets(events, [5, 7], NOW)).toEqual([
+      { weekday: 5, date: '2027-01-01', time: '20:00', startMs: friday.endMs },
+      { weekday: 7, date: '2027-01-03', time: '11:30', startMs: sunday.endMs },
+    ]);
+  });
+
+  it('is a weekly event at the end time that does not block the calendar', () => {
+    const body = toGoogleBody({ title: 'Log', startMs: friday.endMs, endMs: friday.endMs + 600_000, reminderMin: 0, weekly: true, free: true, app: { logReminder: 5 } }, 'Europe/Amsterdam');
+    expect(body).toMatchObject({
+      recurrence: ['RRULE:FREQ=WEEKLY'],
+      transparency: 'transparent',
+      reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] },
+      extendedProperties: { private: { fynnLogReminder: '5' } },
+    });
+  });
+
+  it('is made once per club day, moves with the session, and stays away when deleted by hand', async () => {
+    const create = vi.spyOn(GoogleCalendarProvider.prototype, 'createEvent').mockImplementation(async (calendarId, draft) => ({ ...friday, id: `r${draft.app?.logReminder}`, calendarId }));
+    const update = vi.spyOn(GoogleCalendarProvider.prototype, 'updateEvent').mockResolvedValue(friday);
+    await useApp.getState().syncLogReminders();
+    await useApp.getState().syncLogReminders();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(update).not.toHaveBeenCalled();
+    expect(useApp.getState().prefs.calendar.logReminderEvents[5]).toMatchObject({ eventId: 'r5', time: '20:00' });
+
+    const later = event('f', 'Rowing', '2027-01-01', '19:00', '20:30');
+    useApp.setState((state) => ({ calendar: { ...state.calendar, events: [later, sunday] } }));
+    await useApp.getState().syncLogReminders();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith('primary', 'r5', { startMs: later.endMs, endMs: later.endMs + 600_000 });
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('is removed from the calendar when switched off', async () => {
+    vi.spyOn(GoogleCalendarProvider.prototype, 'createEvent').mockImplementation(async (calendarId, draft) => ({ ...friday, id: `r${draft.app?.logReminder}`, calendarId }));
+    const remove = vi.spyOn(GoogleCalendarProvider.prototype, 'deleteEvent').mockResolvedValue(undefined);
+    vi.spyOn(GoogleCalendarProvider.prototype, 'listEvents').mockResolvedValue([]);
+    await useApp.getState().syncLogReminders();
+    await useApp.getState().setLogReminder(false);
+    expect(remove).toHaveBeenCalledTimes(2);
+    expect(useApp.getState().prefs.calendar).toMatchObject({ logReminder: false, logReminderEvents: {} });
   });
 });

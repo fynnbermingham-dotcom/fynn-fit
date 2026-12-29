@@ -74,9 +74,9 @@ export function cycleStartFor(date: ISODate, week: CycleWeek): ISODate {
   return addDays(startOfWeek(date), -7 * (week - 1));
 }
 
-/** The latest test, or undefined. */
+/** The latest test, or undefined. Of two on the same day, the one entered last. */
 export function latestTest(tests: readonly TestResult[]): TestResult | undefined {
-  return [...tests].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0];
+  return [...tests].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))[0];
 }
 
 export function currentTwoKSplit(tests: readonly TestResult[]): number {
@@ -231,7 +231,7 @@ export function strengthEasySession(
       title: short ? 'Short strength + easy erg' : 'Strength + easy erg',
       summary: `${rounds} rounds of strength, then ${easyMinutes}′ zone 2`,
       description:
-        'Stop each set 2 to 3 reps before failure. When every round reaches the top of the range, the next session moves you to a harder variation.',
+        'Stop each set 2 to 3 reps before failure.',
       modality: 'calisthenics',
       modalities: ['calisthenics', 'erg'],
       intensity: 'moderate',

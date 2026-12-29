@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatTime, todayISO, WEEKDAY_NAMES, weekdayName } from '@/domain/dates';
-import { ALL_EQUIPMENT, EQUIPMENT_LABEL } from '@/domain/defaults';
-import { LADDERS, ladderLevel } from '@/domain/exercises';
 import { cycleStartFor, cycleWeekFor, SEASON_FOCUS, SEASON_LABEL, SEASON_MONTHS } from '@/domain/plan';
-import type { CycleWeek, LibraryModality, Season, TimeWindow, UserFitnessPreferences, Weekday } from '@/domain/types';
+import type { CycleWeek, Season, TimeWindow, UserFitnessPreferences, Weekday } from '@/domain/types';
 import { appOrigin, looksLikeClientId, redirectUri } from '@/services/google/auth';
 import { readFileText, saveFile } from '@/services/files';
 import { formatBytes, isIOS, isStandalone, isStoragePersistent, requestPersistentStorage, storageUsage } from '@/services/platform';
@@ -67,6 +65,11 @@ export function CalendarSettingsPage() {
   const switchToDemoCalendar = useApp((state) => state.switchToDemoCalendar);
   const refreshCalendar = useApp((state) => state.refreshCalendar);
   const [clientId, setClientId] = useState(prefs.calendar.clientId);
+  const setLogReminder = useApp((state) => state.setLogReminder);
+  const reminders = Object.entries(prefs.calendar.logReminderEvents);
+  // The setup steps are only in the way once they are done.
+  const clientSaved = looksLikeClientId(prefs.calendar.clientId);
+  const [setupOpen, setSetupOpen] = useState(false);
   const google = prefs.calendar.mode === 'google';
   const validId = looksLikeClientId(clientId);
   const writable = calendar.calendars.filter((item) => item.accessRole === 'owner' || item.accessRole === 'writer');
@@ -91,6 +94,38 @@ export function CalendarSettingsPage() {
       .updatePrefs((current) => ({ ...current, calendar: { ...current.calendar, clientId: clientId.trim() } }))
       .then(() => connectGoogle());
   };
+
+  const setup = (
+    <>
+      <Group
+        title="1. OAuth client ID"
+        footer={
+          <>
+            Create it once in Google Cloud (free). The setup guide walks you through it in about ten minutes. {clientId && !validId ? 'This does not look like a client ID yet.' : ''}
+          </>
+        }
+      >
+        <div className="px-4 py-3">
+          <input
+            className="input font-mono !text-[14px]"
+            value={clientId}
+            placeholder="1234567890-abc123.apps.googleusercontent.com"
+            aria-label="OAuth client ID"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(event) => setClientId(event.target.value)}
+            onBlur={() => saveClientId(clientId)}
+          />
+        </div>
+      </Group>
+
+      <Group title="2. Addresses to enter in Google Cloud" footer="Use exactly these, from the address you installed the app from. Each web address needs its own entry.">
+        <CopyRow label="Authorized JavaScript origins" value={appOrigin()} />
+        <CopyRow label="Authorized redirect URIs" value={redirectUri()} />
+      </Group>
+    </>
+  );
 
   return (
     <Page title="Google Calendar">
@@ -128,7 +163,7 @@ export function CalendarSettingsPage() {
             onClick={() =>
               void confirmDialog({
                 title: 'Disconnect Google Calendar?',
-                message: 'Fynn Fit goes back to the demo calendar. Workouts already in Google Calendar stay there.',
+                message: 'Hoes! goes back to the demo calendar. Workouts already in Google Calendar stay there.',
                 confirmLabel: 'Disconnect',
                 destructive: true,
               }).then((ok) => (ok ? disconnectGoogle() : undefined))
@@ -139,38 +174,19 @@ export function CalendarSettingsPage() {
         </div>
       ) : null}
 
-      <Group
-        title="1. OAuth client ID"
-        footer={
-          <>
-            Create it once in Google Cloud (free). The setup guide walks you through it in about ten minutes. {clientId && !validId ? 'This does not look like a client ID yet.' : ''}
-          </>
-        }
-      >
-        <div className="px-4 py-3">
-          <input
-            className="input font-mono !text-[14px]"
-            value={clientId}
-            placeholder="1234567890-abc123.apps.googleusercontent.com"
-            aria-label="OAuth client ID"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            onChange={(event) => setClientId(event.target.value)}
-            onBlur={() => saveClientId(clientId)}
-          />
-        </div>
-      </Group>
-
-      <Group title="2. Addresses to enter in Google Cloud" footer="Use exactly these, from the address you installed the app from. Each web address needs its own entry.">
-        <CopyRow label="Authorized JavaScript origins" value={appOrigin()} />
-        <CopyRow label="Authorized redirect URIs" value={redirectUri()} />
-      </Group>
+      {clientSaved ? (
+        <details className="setup" open={setupOpen} onToggle={(event) => setSetupOpen(event.currentTarget.open)}>
+          <summary>Google Cloud setup</summary>
+          <div className="stack">{setup}</div>
+        </details>
+      ) : (
+        setup
+      )}
 
       {!google || !googleSignedIn ? (
         <button type="button" className="btn btn--primary" onClick={connect} disabled={!clientId.trim()}>
           <Icon name="calendar" size={18} />
-          {google ? 'Connect again' : '3. Connect Google Calendar'}
+          {google ? 'Connect with another account' : 'Connect Google Calendar'}
         </button>
       ) : null}
       {google ? (
@@ -228,13 +244,23 @@ export function CalendarSettingsPage() {
         <Row label="Mark as done (✓) after logging">
           <Switch checked={prefs.calendar.markDone} label="Mark as done" onChange={(markDone) => update((current) => ({ ...current, calendar: { ...current.calendar, markDone } }))} />
         </Row>
+        <Row
+          label="Remind me to log rowing"
+          sub={
+            reminders.length
+              ? reminders.map(([day, item]) => `${weekdayName(Number(day) as Weekday)} at ${item.time}`).join(', ')
+              : 'Every week, right after club rowing ends. Works once Google Calendar is connected.'
+          }
+        >
+          <Switch checked={prefs.calendar.logReminder} label="Remind me to log rowing" onChange={(on) => void setLogReminder(on)} />
+        </Row>
         <Row label="Emoji in titles (🚣 💪 🧘)">
           <Switch checked={prefs.calendar.emojiTitles} label="Emoji in titles" onChange={(emojiTitles) => update((current) => ({ ...current, calendar: { ...current.calendar, emojiTitles } }))} />
         </Row>
       </Group>
 
       <p className="hint px-1">
-        Fynn Fit asks Google for two permissions: to read your calendars and to add or change events. It only changes the workouts it created. The sign-in lasts an hour at a time and is kept on this device only; nothing goes through another server.
+        Hoes! asks Google for two permissions: to read your calendars and to add or change events. It only changes the workouts and reminders it created. The sign-in lasts an hour at a time and is kept on this device only; nothing goes through another server.
       </p>
     </Page>
   );
@@ -347,73 +373,63 @@ export function PlanSettingsPage() {
 
   return (
     <Page title="Training plan">
-      <Group footer="Off: Fynn Fit only suggests workouts from the library for your free time.">
-        <Row label="Follow the training plan">
-          <Switch checked={plan.enabled} label="Follow the training plan" onChange={(enabled) => setPlan({ enabled })} />
-        </Row>
+      <Group title="This week is" footer="Weeks 1 to 3 build up, week 4 is lighter. Tests fall in a light week.">
+        <div className="px-4 py-3">
+          <Segmented
+            label="Week of the cycle"
+            value={String(week) as '1' | '2' | '3' | '4'}
+            options={[
+              { value: '1', label: 'Week 1' },
+              { value: '2', label: 'Week 2' },
+              { value: '3', label: 'Week 3' },
+              { value: '4', label: 'Light' },
+            ]}
+            onChange={(value) => setPlan({ cycleStart: cycleStartFor(today, Number(value) as CycleWeek) })}
+          />
+        </div>
       </Group>
 
-      {plan.enabled ? (
-        <>
-          <Group title="This week is" footer="Weeks 1 to 3 build up, week 4 is lighter. Tests fall in a light week.">
-            <div className="px-4 py-3">
-              <Segmented
-                label="Week of the cycle"
-                value={String(week) as '1' | '2' | '3' | '4'}
-                options={[
-                  { value: '1', label: 'Week 1' },
-                  { value: '2', label: 'Week 2' },
-                  { value: '3', label: 'Week 3' },
-                  { value: '4', label: 'Light' },
-                ]}
-                onChange={(value) => setPlan({ cycleStart: cycleStartFor(today, Number(value) as CycleWeek) })}
-              />
-            </div>
-          </Group>
+      <Group title="Days">
+        <FieldRow label="Quality erg">
+          <WeekdaySelect label="Quality day" value={plan.qualityDay} onChange={(qualityDay) => setPlan({ qualityDay })} />
+        </FieldRow>
+        <FieldRow label="Strength + easy erg">
+          <WeekdaySelect label="Strength day" value={plan.strengthDay} onChange={(strengthDay) => setPlan({ strengthDay })} />
+        </FieldRow>
+      </Group>
 
-          <Group title="Days">
-            <FieldRow label="Quality erg">
-              <WeekdaySelect label="Quality day" value={plan.qualityDay} onChange={(qualityDay) => setPlan({ qualityDay })} />
-            </FieldRow>
-            <FieldRow label="Strength + easy erg">
-              <WeekdaySelect label="Strength day" value={plan.strengthDay} onChange={(strengthDay) => setPlan({ strengthDay })} />
-            </FieldRow>
-          </Group>
+      <Group title="Club rowing" footer="Club days are never planned over; a hard club session makes the next quality day lighter.">
+        <div className="chips chips--wrap px-4 py-3">
+          {([1, 2, 3, 4, 5, 6, 7] as const).map((day) => {
+            const on = plan.clubDays.includes(day);
+            return (
+              <button
+                key={day}
+                type="button"
+                aria-pressed={on}
+                className={`chip${on ? ' !bg-tint-fill !text-on-tint' : ' chip--on-surface'}`}
+                onClick={() => setPlan({ clubDays: on ? plan.clubDays.filter((item) => item !== day) : [...plan.clubDays, day].sort((a, b) => a - b) })}
+              >
+                {weekdayName(day).slice(0, 3)}
+              </button>
+            );
+          })}
+        </div>
+      </Group>
 
-          <Group title="Club rowing" footer="Club days are never planned over; a hard club session makes the next quality day lighter.">
-            <div className="chips chips--wrap px-4 py-3">
-              {([1, 2, 3, 4, 5, 6, 7] as const).map((day) => {
-                const on = plan.clubDays.includes(day);
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-pressed={on}
-                    className={`chip${on ? ' !bg-tint !text-on-tint' : ' chip--on-surface'}`}
-                    onClick={() => setPlan({ clubDays: on ? plan.clubDays.filter((item) => item !== day) : [...plan.clubDays, day].sort((a, b) => a - b) })}
-                  >
-                    {weekdayName(day).slice(0, 3)}
-                  </button>
-                );
-              })}
-            </div>
-          </Group>
-
-          <Group title="Fitness test">
-            <div className="px-4 py-3">
-              <Segmented
-                label="Test"
-                value={plan.testKind}
-                options={[
-                  { value: '2k', label: '2k test' },
-                  { value: '30min', label: '30-minute test' },
-                ]}
-                onChange={(testKind) => setPlan({ testKind })}
-              />
-            </div>
-          </Group>
-        </>
-      ) : null}
+      <Group title="Fitness test">
+        <div className="px-4 py-3">
+          <Segmented
+            label="Test"
+            value={plan.testKind}
+            options={[
+              { value: '2k', label: '2k test' },
+              { value: '30min', label: '30-minute test' },
+            ]}
+            onChange={(testKind) => setPlan({ testKind })}
+          />
+        </div>
+      </Group>
 
       <section className="card flex flex-col gap-3">
         <div className="card__title">How the plan works</div>
@@ -437,47 +453,6 @@ export function PlanSettingsPage() {
 }
 
 // ---------------------------------------------------------------------------
-// Equipment
-// ---------------------------------------------------------------------------
-
-const MODALITY_TEXT: Record<LibraryModality, string> = { erg: 'Ergometer', calisthenics: 'Calisthenics', home: 'Home workouts (mobility, yoga, conditioning)' };
-
-export function EquipmentPage() {
-  const [prefs, update] = usePrefs();
-  return (
-    <Page title="Equipment">
-      <Group title="What you have at home" footer="Workouts that need something you don’t have are not recommended. The library still shows them, marked.">
-        {ALL_EQUIPMENT.map((item) => (
-          <Row key={item} label={EQUIPMENT_LABEL[item]}>
-            <Switch
-              checked={prefs.equipment.includes(item)}
-              label={EQUIPMENT_LABEL[item]}
-              onChange={(on) => update((current) => ({ ...current, equipment: on ? [...current.equipment, item] : current.equipment.filter((entry) => entry !== item) }))}
-            />
-          </Row>
-        ))}
-      </Group>
-      <Group title="Recommend these workout types" footer="The training plan’s own sessions are always shown.">
-        {(['erg', 'calisthenics', 'home'] as const).map((modality) => (
-          <Row key={modality} label={MODALITY_TEXT[modality]}>
-            <Switch
-              checked={prefs.modalities.includes(modality)}
-              label={MODALITY_TEXT[modality]}
-              onChange={(on) =>
-                update((current) => {
-                  const next = on ? [...current.modalities, modality] : current.modalities.filter((entry) => entry !== modality);
-                  return { ...current, modalities: next.length ? next : current.modalities };
-                })
-              }
-            />
-          </Row>
-        ))}
-      </Group>
-    </Page>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Body and health
 // ---------------------------------------------------------------------------
 
@@ -495,118 +470,12 @@ export function AthletePage() {
           <NumberField value={athlete.heightCm} onChange={(value) => value && setAthlete({ heightCm: value })} label="Height in cm" integer />
         </FieldRow>
       </Group>
-      <Group title="Strength benchmarks" footer="For your own reference; the strength circuit moves up by itself when you hit the top of the rep range.">
-        <FieldRow label="Max pull-ups">
-          <NumberField value={athlete.maxPullUps} onChange={(value) => setAthlete({ maxPullUps: value })} label="Max pull-ups" integer />
-        </FieldRow>
-        <FieldRow label="Max push-ups">
-          <NumberField value={athlete.maxPushUps} onChange={(value) => setAthlete({ maxPushUps: value })} label="Max push-ups" integer />
-        </FieldRow>
-      </Group>
       <Group footer="Adds the surges in the warm-up before hard work and a reminder to keep your reliever inhaler at hand, if one is prescribed.">
         <Row label="Asthma">
           <Switch checked={athlete.asthma} label="Asthma" onChange={(asthma) => setAthlete({ asthma })} />
         </Row>
       </Group>
-      <p className="hint px-1">Fynn Fit gives training suggestions, not medical advice. Check with your doctor if anything feels wrong.</p>
-    </Page>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Strength levels
-// ---------------------------------------------------------------------------
-
-export function StrengthPage() {
-  const progression = useApp((state) => state.progression);
-  const setLevel = useApp((state) => state.setLevel);
-  return (
-    <Page title="Strength levels">
-      <p className="px-1 text-[15px] text-ink-2">
-        The strength circuit uses one variation of each exercise. When every round reaches the top of the range, the next session moves up a level. You can also set a level here.
-      </p>
-      {Object.values(LADDERS).map((ladder) => {
-        const current = ladderLevel(ladder.id, progression)?.level ?? ladder.startLevel;
-        return (
-          <Group key={ladder.id} title={ladder.name}>
-            {ladder.levels.map((level, index) => (
-              <button key={`${ladder.id}-${index}`} type="button" className="row" onClick={() => void setLevel(ladder.id, index)} aria-pressed={index === current}>
-                <span className="row__main">
-                  <span className="row__label">{level.name}</span>
-                  <span className="row__sub" style={{ display: 'block' }}>
-                    {level.reps ? `${level.reps} reps` : `${level.holdSec} s`}
-                    {level.perSide ? ' each side' : ''} · {level.cue}
-                  </span>
-                </span>
-                {index === current ? <Icon name="check" size={20} className="text-tint" strokeWidth={2.6} /> : null}
-              </button>
-            ))}
-          </Group>
-        );
-      })}
-    </Page>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Keywords
-// ---------------------------------------------------------------------------
-
-export function KeywordsPage() {
-  const [prefs, update] = usePrefs();
-  const [word, setWord] = useState('');
-  const overrides = Object.keys(prefs.eventOverrides).length;
-  const add = () => {
-    const clean = word.trim().toLowerCase();
-    if (!clean) return;
-    if (!prefs.fitnessKeywords.includes(clean)) update((current) => ({ ...current, fitnessKeywords: [...current.fitnessKeywords, clean] }));
-    setWord('');
-  };
-  return (
-    <Page title="Workout keywords">
-      <p className="px-1 text-[15px] text-ink-2">
-        Events whose title contains a workout word count as training, not as a busy appointment. Built in: workout, training, gym, run, rowing, roeien, erg, ergometer, yoga, fitness, swimming, cycling, fietsen, padel, tennis and more, in English and Dutch.
-      </p>
-      <Group title="Your own words">
-        {prefs.fitnessKeywords.map((item) => (
-          <Row key={item} label={item}>
-            <button
-              type="button"
-              className="icon-btn text-danger"
-              aria-label={`Remove ${item}`}
-              onClick={() => update((current) => ({ ...current, fitnessKeywords: current.fitnessKeywords.filter((entry) => entry !== item) }))}
-            >
-              <Icon name="trash" size={18} />
-            </button>
-          </Row>
-        ))}
-        <div className="row">
-          <input
-            className="field-input !text-left"
-            value={word}
-            placeholder="Add a word, such as squash"
-            aria-label="New keyword"
-            autoCapitalize="none"
-            onChange={(event) => setWord(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') add();
-            }}
-          />
-          <button type="button" className="btn btn--tinted btn--small" onClick={add} disabled={!word.trim()}>
-            Add
-          </button>
-        </div>
-      </Group>
-      {overrides ? (
-        <Group footer="Events you corrected by hand (tap an event on the Today screen to change it).">
-          <Row
-            label={`Clear ${overrides} correction${overrides === 1 ? '' : 's'}`}
-            tone="danger"
-            plain
-            onClick={() => update((current) => ({ ...current, eventOverrides: {} }))}
-          />
-        </Group>
-      ) : null}
+      <p className="hint px-1">Hoes! gives training suggestions, not medical advice. Check with your doctor if anything feels wrong.</p>
     </Page>
   );
 }
@@ -625,7 +494,6 @@ export function DataPage() {
   const storeKind = useApp((state) => state.storeKind);
   const sessions = useApp((state) => state.sessions);
   const scheduled = useApp((state) => state.scheduled);
-  const customWorkouts = useApp((state) => state.customWorkouts);
   const exportData = useApp((state) => state.exportData);
   const importData = useApp((state) => state.importData);
   const loadSampleData = useApp((state) => state.loadSampleData);
@@ -655,13 +523,13 @@ export function DataPage() {
     try {
       const parsed = JSON.parse(await readFileText(file)) as { app?: unknown; data?: unknown };
       if (parsed.app !== BACKUP_APP || typeof parsed.data !== 'object' || parsed.data === null) {
-        toastError('This is not a Fynn Fit backup.');
+        toastError('This is not a Hoes! backup.');
         return;
       }
       const stored = validateStoredData(parsed.data as Record<string, unknown>);
       const ok = await confirmDialog({
         title: 'Replace everything with this backup?',
-        message: `${stored.sessions.length} sessions, ${stored.scheduled.length} planned workouts and ${stored.customWorkouts.length} own workouts. What is on this device now is replaced.`,
+        message: `${stored.sessions.length} sessions and ${stored.scheduled.length} planned workouts. What is on this device now is replaced.`,
         confirmLabel: 'Replace',
         destructive: true,
       });
@@ -678,7 +546,6 @@ export function DataPage() {
       <Group footer={`Stored on this device${usage ? ` (${usage})` : ''}, in ${storeKind === 'indexeddb' ? 'the browser database' : storeKind === 'localstorage' ? 'browser storage' : 'memory only: nothing is saved'}.${persistent === false ? ' The browser may clear it when space runs low; installing the app on your Home Screen protects it.' : ''}`}>
         <Row label="Logged sessions" value={String(sessions.length)} />
         <Row label="Planned workouts" value={String(scheduled.length)} />
-        <Row label="Own workouts" value={String(customWorkouts.length)} />
       </Group>
       {persistent === false ? (
         <button type="button" className="btn btn--tinted" onClick={() => void requestPersistentStorage().then(setPersistent)}>
@@ -702,11 +569,11 @@ export function DataPage() {
         }}
       />
 
-      <Group title="Share" footer="The activities file holds date, minutes and estimated kcal per session, for the Fynn food tracker. Workouts in Google Calendar carry the same information.">
+      <Group title="Share" footer="The activities file holds date, minutes and estimated kcal per session, for Chapsels, the food tracker. Workouts in Google Calendar carry the same information.">
         <Row icon="share" label="Workouts as a spreadsheet (CSV)" onClick={() => void saveFile(backupName('workouts', 'csv'), sessionsToCsv(sessions), 'text/csv;charset=utf-8').catch(() => undefined)} />
         <Row
           icon="flame"
-          label="Activities for Fynn (kcal)"
+          label="Activities for Chapsels (kcal)"
           onClick={() => void saveFile(backupName('activities', 'json'), JSON.stringify(suiteActivityFile(sessions), null, 1), 'application/json').catch(() => undefined)}
         />
       </Group>
@@ -726,7 +593,7 @@ export function DataPage() {
           plain
           onClick={() =>
             void confirmDialog({
-              title: 'Erase all Fynn Fit data on this device?',
+              title: 'Erase all Hoes! data on this device?',
               message: 'Sessions, plans, settings and the Google sign-in are removed. Events already in Google Calendar stay there.',
               confirmLabel: 'Erase',
               destructive: true,
@@ -754,7 +621,7 @@ export function InstallPage() {
     <Page title="Install">
       {standalone ? (
         <Banner tone="success" title="Installed">
-          Fynn Fit runs from your Home Screen, full screen and offline.
+          Hoes! runs from your Home Screen, full screen and offline.
         </Banner>
       ) : null}
       <section className="card flex flex-col gap-3">
@@ -767,7 +634,7 @@ export function InstallPage() {
                 Tap the Share button <Icon name="share" size={15} className="inline align-[-2px]" />.
               </li>
               <li>Choose “Add to Home Screen”, then “Add”.</li>
-              <li>Open Fynn Fit from the new icon.</li>
+              <li>Open Hoes! from the new icon.</li>
             </>
           ) : (
             <>
@@ -778,7 +645,7 @@ export function InstallPage() {
         </ol>
       </section>
       <p className="hint px-1">
-        Each web address keeps its own data. Install from the address you will keep using, and use the same address in Google Cloud. Updates arrive by themselves; Fynn Fit asks before it reloads.
+        Each web address keeps its own data. Install from the address you will keep using, and use the same address in Google Cloud. Updates arrive by themselves; Hoes! asks before it reloads.
       </p>
     </Page>
   );
@@ -793,11 +660,11 @@ export function AboutPage() {
     <Page title="About">
       <section className="flex flex-col items-center gap-2 py-2 text-center">
         <Logo size={64} />
-        <h2 className="text-[22px] font-bold">Fynn Fit</h2>
-        <p className="text-[14px] text-ink-2">Version {__APP_VERSION__} · part of the Fynn apps</p>
+        <h2 className="font-display text-[30px]">Hoes!</h2>
+        <p className="text-[14px] text-ink-2">Version {__APP_VERSION__} · made next to Chapsels</p>
       </section>
       <section className="card flex flex-col gap-2 text-[15px]">
-        <p>Fynn Fit plans erg, calisthenics and home workouts around your calendar and your club rowing, following a periodised hard/easy plan with strength built in.</p>
+        <p>Hoes! plans one hard erg and one strength session a week around your calendar and your club rowing.</p>
         <p className="text-ink-2">
           Paces come from your 2k split (zone 2 +20–27 s, threshold +10–13 s, VO2 +4–7 s, race −2 to +1 s per 500 m). Watts use Concept2’s formula; 30-minute tests are converted with Paul’s law. Energy is an estimate from MET values.
         </p>

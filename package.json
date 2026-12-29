@@ -1,8 +1,8 @@
 {
   "name": "fynn-fit",
   "private": true,
-  "version": "1.1.0",
-  "description": "Fynn Fit: a mobile-first PWA that plans erg, calisthenics and home workouts around your Google Calendar.",
+  "version": "2.0.0",
+  "description": "Hoes!: a mobile-first PWA with a workout timer and logbook for erg and strength training, planned around Google Calendar.",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -6,10 +6,11 @@ import { create } from 'zustand';
 import { DEMO_CALENDARS } from '@/data/demoCalendar';
 import { sampleHistory } from '@/data/sampleHistory';
 import { estimateKcal, estimateRunKcal } from '@/domain/calories';
-import { addDays, dateOfMs, startOfWeek, todayISO } from '@/domain/dates';
+import { classifyEvents } from '@/domain/classify';
+import { addDays, dateOfMs, formatHHMM, minutesOfDay, startOfWeek, todayISO, weekdayName } from '@/domain/dates';
 import { defaultPreferences, normalizePreferences } from '@/domain/defaults';
-import { LADDERS, nextLevel } from '@/domain/exercises';
 import { newId } from '@/domain/ids';
+import { LOG_REMINDER_MIN, logReminderTargets } from '@/domain/logReminder';
 import { twoKSplitFromTest } from '@/domain/paces';
 import { currentTwoKSplit } from '@/domain/plan';
 import type {
@@ -18,7 +19,6 @@ import type {
   CalendarSource,
   CompletedSession,
   ErgResult,
-  EventKind,
   ExerciseResult,
   Feel,
   Intensity,
@@ -45,7 +45,7 @@ import {
   revokeToken,
   startSignIn,
 } from '@/services/google/auth';
-import { GoogleAuthError } from '@/services/google/calendarApi';
+import { GoogleApiError, GoogleAuthError } from '@/services/google/calendarApi';
 import { setHapticsEnabled } from '@/services/haptics';
 import { MemoryStore, openDataStore, type AppData, type DataStore, type StoreKind } from '@/services/storage';
 import { toast, toastError } from './toast';
@@ -92,7 +92,6 @@ function sessionKcal(session: Pick<CompletedSession, 'modality' | 'intensity' | 
 
 export interface LogOutcome {
   session: CompletedSession;
-  levelUps: { ladderId: string; name: string }[];
   test?: TestResult;
 }
 
@@ -108,6 +107,7 @@ interface AppState {
   storeKind: StoreKind;
   prefs: UserFitnessPreferences;
   progression: Progression;
+  /** Made in version 1's workout builder. Kept so a backup still holds them. */
   customWorkouts: WorkoutTemplate[];
   scheduled: ScheduledWorkout[];
   sessions: CompletedSession[];
@@ -132,16 +132,15 @@ interface AppState {
   rescheduleWorkout(id: string, change: { startMs: number; endMs: number; reminderMin: number | null }): Promise<void>;
   removeScheduled(id: string): Promise<void>;
   syncOutbox(): Promise<number>;
+  /** Keeps the weekly "log your rowing" reminders in Google Calendar in step with the club sessions. */
+  syncLogReminders(): Promise<void>;
+  setLogReminder(on: boolean): Promise<void>;
   logSession(input: LogInput): Promise<LogOutcome>;
   updateSession(session: CompletedSession): Promise<void>;
   deleteSession(id: string): Promise<void>;
   setReadiness(date: ISODate, change: Partial<Pick<Readiness, 'poorSleep' | 'ill' | 'asthma'>>): Promise<void>;
-  saveCustomWorkout(template: WorkoutTemplate): Promise<void>;
-  deleteCustomWorkout(id: string): Promise<void>;
   addTest(input: { date: ISODate; kind: TestKind; timeSec: number; meters: number; sessionId?: string }): Promise<TestResult>;
   deleteTest(id: string): Promise<void>;
-  setLevel(ladderId: string, level: number): Promise<void>;
-  setEventOverride(eventId: string, kind: EventKind | undefined): Promise<void>;
   loadSampleData(): Promise<void>;
   removeSampleData(): Promise<void>;
   exportData(): AppData;
@@ -186,6 +185,9 @@ export const useApp = create<AppState>()((set, get) => {
   });
   const googleProvider = new GoogleCalendarProvider(() => loadToken()?.accessToken);
 
+  // Two calendar refreshes can overlap; only one may create reminders.
+  let remindersBusy = false;
+
   const provider = (): CalendarProvider => (get().prefs.calendar.mode === 'google' ? googleProvider : demoProvider);
   const split = () => currentTwoKSplit(get().tests);
 
@@ -205,7 +207,7 @@ export const useApp = create<AppState>()((set, get) => {
     if (error instanceof GoogleAuthError) {
       clearToken();
       set((state) => ({ googleSignedIn: false, calendar: { ...state.calendar, status: 'signed-out', error: error.message } }));
-      if (!quiet) toastError(`${error.message} Tap Refresh to sign in again.`);
+      if (!quiet) toastError(`${error.message} Tap Reconnect on Today to sign in again.`);
       return;
     }
     set((state) => ({ calendar: { ...state.calendar, status: 'error', error: errorText(error) } }));
@@ -340,6 +342,7 @@ export const useApp = create<AppState>()((set, get) => {
         if (mode === 'google' && primary && primary.id !== get().prefs.calendar.accountHint && primary.id.includes('@')) {
           await persistPrefs({ ...get().prefs, calendar: { ...get().prefs.calendar, accountHint: primary.id } });
         }
+        await get().syncLogReminders();
         const pushed = await get().syncOutbox();
         if (pushed > 0) toast(`${pushed} planned workout${pushed === 1 ? '' : 's'} added to your calendar.`, { tone: 'success' });
       } catch (error) {
@@ -384,7 +387,7 @@ export const useApp = create<AppState>()((set, get) => {
       revokeToken(loadToken());
       clearToken();
       set({ googleSignedIn: false });
-      await persistPrefs({ ...get().prefs, calendar: { ...get().prefs.calendar, mode: 'demo', accountHint: '' } });
+      await persistPrefs({ ...get().prefs, calendar: { ...get().prefs.calendar, mode: 'demo', accountHint: '', logReminderEvents: {} } });
       set((state) => ({ calendar: { ...state.calendar, source: 'demo', events: [], calendars: DEMO_CALENDARS, status: 'idle' } }));
       await get().refreshCalendar({ ...rangeAround(todayISO()), quiet: true });
     },
@@ -457,6 +460,77 @@ export const useApp = create<AppState>()((set, get) => {
       return pushed;
     },
 
+    async syncLogReminders() {
+      const { prefs, calendar, nowMs } = get();
+      if (remindersBusy || prefs.calendar.mode !== 'google' || !prefs.calendar.logReminder || !loadToken()) return;
+      remindersBusy = true;
+      try {
+        const known = { ...prefs.calendar.logReminderEvents };
+        const created: string[] = [];
+        let changed = false;
+        for (const target of logReminderTargets(classifyEvents(calendar.events, prefs), prefs.plan.clubDays, nowMs)) {
+          const { weekday, time, startMs } = target;
+          const times = { startMs, endMs: startMs + LOG_REMINDER_MIN * 60_000 };
+          // Made earlier, perhaps on another phone: take that one over.
+          const inCalendar = calendar.events.find((event) => event.app?.logReminder === weekday && event.seriesId);
+          const current = known[weekday] ?? (inCalendar?.seriesId ? { calendarId: inCalendar.calendarId, eventId: inCalendar.seriesId, time: formatHHMM(minutesOfDay(inCalendar.startMs)) } : undefined);
+          if (current) {
+            if (current.time !== time) {
+              try {
+                await googleProvider.updateEvent(current.calendarId, current.eventId, times);
+              } catch (error) {
+                // Deleted in Google Calendar by hand: respect that.
+                if (!(error instanceof GoogleApiError && (error.status === 404 || error.status === 410))) throw error;
+              }
+            }
+            if (known[weekday]?.time !== time) changed = true;
+            known[weekday] = { ...current, time };
+            continue;
+          }
+          const calendarId = prefs.calendar.writeCalendarId || 'primary';
+          const event = await googleProvider.createEvent(calendarId, {
+            title: 'How was rowing? Log it in Hoes!',
+            description: 'Open Hoes! from your Home Screen and tap how hard it was. A hard Sunday makes Tuesday lighter.',
+            ...times,
+            reminderMin: 0,
+            weekly: true,
+            free: true,
+            app: { logReminder: weekday },
+          });
+          known[weekday] = { calendarId, eventId: event.id, time };
+          changed = true;
+          created.push(weekdayName(weekday));
+          // Store each one right away, so a failure on the next never makes this one twice.
+          await persistPrefs({ ...get().prefs, calendar: { ...get().prefs.calendar, logReminderEvents: { ...known } } });
+        }
+        if (changed) await persistPrefs({ ...get().prefs, calendar: { ...get().prefs.calendar, logReminderEvents: known } });
+        if (created.length) toast(`Google Calendar now reminds you to log rowing on ${created.join(' and ')}.`, { tone: 'success', duration: 5000 });
+      } catch (error) {
+        handleCalendarError(error, true);
+      } finally {
+        remindersBusy = false;
+      }
+    },
+
+    async setLogReminder(on) {
+      const { calendar } = get().prefs;
+      if (on) {
+        await persistPrefs({ ...get().prefs, calendar: { ...calendar, logReminder: true } });
+        await get().syncLogReminders();
+        return;
+      }
+      if (Object.keys(calendar.logReminderEvents).length > 0) {
+        try {
+          for (const item of Object.values(calendar.logReminderEvents)) await googleProvider.deleteEvent(item.calendarId, item.eventId);
+        } catch (error) {
+          handleCalendarError(error);
+          return;
+        }
+      }
+      await persistPrefs({ ...get().prefs, calendar: { ...get().prefs.calendar, logReminder: false, logReminderEvents: {} } });
+      await get().refreshCalendar({ quiet: true });
+    },
+
     async logSession(input) {
       const { prefs } = get();
       const modalities = input.modalities ?? [input.modality];
@@ -486,24 +560,6 @@ export const useApp = create<AppState>()((set, get) => {
       set((state) => ({ sessions: [session, ...state.sessions].sort((a, b) => b.startedAtMs - a.startedAtMs) }));
       await store.put('sessions', [session]);
 
-      // Strength progression: every round at the top of the range moves you up.
-      const levelUps: LogOutcome['levelUps'] = [];
-      const progression = { ...get().progression };
-      for (const result of input.exercises ?? []) {
-        const ladder = LADDERS[result.exerciseId];
-        if (!ladder || !result.topOfRange) continue;
-        const current = progression[result.exerciseId] ?? ladder.startLevel;
-        const next = nextLevel(result.exerciseId, Math.max(current, result.level));
-        if (next > current) {
-          progression[result.exerciseId] = next;
-          levelUps.push({ ladderId: result.exerciseId, name: ladder.levels[next]?.name ?? ladder.name });
-        }
-      }
-      if (levelUps.length > 0) {
-        set({ progression });
-        await store.setSingleton('progression', progression);
-      }
-
       let test: TestResult | undefined;
       if (input.test) test = await get().addTest({ date: input.date, ...input.test, sessionId: session.id });
 
@@ -523,7 +579,7 @@ export const useApp = create<AppState>()((set, get) => {
           }
         }
       }
-      return { session, levelUps, test };
+      return { session, test };
     },
 
     async updateSession(session) {
@@ -551,18 +607,6 @@ export const useApp = create<AppState>()((set, get) => {
       await store.put('readiness', [next]);
     },
 
-    async saveCustomWorkout(template) {
-      const stamp = nowIso();
-      const next: WorkoutTemplate = { ...template, source: 'custom', createdAt: template.createdAt ?? stamp, updatedAt: stamp };
-      set((state) => ({ customWorkouts: [...state.customWorkouts.filter((item) => item.id !== next.id), next] }));
-      await store.put('customWorkouts', [next]);
-    },
-
-    async deleteCustomWorkout(id) {
-      set((state) => ({ customWorkouts: state.customWorkouts.filter((item) => item.id !== id) }));
-      await store.remove('customWorkouts', [id]);
-    },
-
     async addTest(input) {
       const test: TestResult = {
         id: newId('t'),
@@ -572,6 +616,7 @@ export const useApp = create<AppState>()((set, get) => {
         meters: input.meters,
         twoKSplitSec: twoKSplitFromTest(input.kind, input.timeSec, input.meters),
         sessionId: input.sessionId,
+        createdAt: nowIso(),
       };
       set((state) => ({ tests: [...state.tests, test] }));
       await store.put('tests', [test]);
@@ -586,21 +631,6 @@ export const useApp = create<AppState>()((set, get) => {
       }
       set({ tests: remaining });
       await store.remove('tests', [id]);
-    },
-
-    async setLevel(ladderId, level) {
-      const progression = { ...get().progression, [ladderId]: level };
-      set({ progression });
-      await store.setSingleton('progression', progression);
-    },
-
-    async setEventOverride(eventId, kind) {
-      await get().updatePrefs((prefs) => {
-        const overrides = { ...prefs.eventOverrides };
-        if (kind) overrides[eventId] = kind;
-        else delete overrides[eventId];
-        return { ...prefs, eventOverrides: overrides };
-      });
     },
 
     async loadSampleData() {

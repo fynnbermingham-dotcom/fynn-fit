@@ -5,7 +5,7 @@
  *
  * 1. A small JSON file of activities (this module), which the Fynn food
  *    tracker can import to add the energy used to a day.
- * 2. Google Calendar: every workout Fynn Fit adds carries its modality,
+ * 2. Google Calendar: every workout Hoes! adds carries its modality,
  *    intensity, done flag and estimated kcal in the event's private
  *    extended properties, so any suite app with calendar access can read them.
  */

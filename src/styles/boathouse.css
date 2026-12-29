@@ -1,0 +1,518 @@
+/* The boathouse: the sign, the oar rack, the workout board and the logbook. */
+.boathouse-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: calc(var(--safe-top) + 14px);
+}
+
+.boathouse-header .icon-btn {
+  margin-right: -8px;
+}
+
+.sign {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 7px 15px 10px;
+  border-radius: 7px;
+  background: var(--navy);
+  color: var(--cream);
+  font-family: var(--font-lettering);
+  font-size: 27px;
+  line-height: 1.1;
+  box-shadow: 0 0 0 2.5px var(--cream), 0 0 0 5px var(--navy);
+}
+
+.day-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--on-wall-2);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.day-line h1 {
+  color: var(--text);
+  font-family: var(--font-lettering);
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 400;
+}
+
+/* --- The oar rack ------------------------------------------------------------ */
+.rack {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 0 -4px;
+}
+
+/* The beam lies in front of the shafts and holds the oars. */
+.rack::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--beam);
+  box-shadow: 0 4px 0 var(--beam-edge);
+  pointer-events: none;
+}
+
+.rack__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.rack__oar {
+  width: 48px;
+  height: 176px;
+  overflow: visible;
+  transition: transform 0.3s var(--ease-out);
+}
+
+/* The chosen day's oar is lifted out of the rack. */
+.rack__day[aria-pressed='true'] .rack__oar {
+  transform: translateY(20px);
+}
+
+.oar__shaft {
+  fill: var(--shaft);
+}
+
+.oar__grip {
+  fill: #1b2422;
+}
+
+.rack__peg {
+  fill: var(--shaft);
+}
+
+.rack__hole {
+  fill: var(--wall-line);
+}
+
+.blade--erg {
+  fill: var(--mustard);
+}
+
+.blade--strength {
+  fill: var(--sky);
+}
+
+.blade--club {
+  fill: var(--cream);
+}
+
+.blade--other {
+  fill: var(--beam);
+}
+
+.blade__navy {
+  fill: #10304a;
+}
+
+.blade__red {
+  fill: var(--red);
+}
+
+/* On cream boards the cream blade needs an edge. */
+:is(.group, .card) .blade--club {
+  stroke: #b08a55;
+  stroke-width: 2;
+}
+
+.rack__plate {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+  margin-top: -6px;
+  padding: 4px 0 5px;
+  border-radius: 6px;
+  background: var(--wall-dark);
+  color: var(--cream);
+  line-height: 1.15;
+}
+
+.rack__day[aria-pressed='true'] .rack__plate {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.rack__name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rack__number {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.rack__done {
+  position: absolute;
+  z-index: 2;
+  top: 158px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #1e7d3a;
+  color: #ffffff;
+}
+
+/* --- The board --------------------------------------------------------------- */
+.board {
+  position: relative;
+  display: block;
+  width: calc(100% - 8px);
+  margin: 4px 4px 8px;
+  padding: 16px 18px 12px;
+  border-radius: 6px;
+  background: var(--surface);
+  text-align: left;
+  box-shadow: 0 0 0 4px var(--beam), 0 6px 0 4px var(--beam-edge);
+}
+
+button.board:active {
+  transform: translateY(2px);
+}
+
+.board__title {
+  font-family: var(--font-lettering);
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 400;
+}
+
+.board__sub {
+  margin: 6px 0 10px;
+  color: var(--text-2);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.board__lines {
+  display: block;
+}
+
+.board__line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 2px solid var(--separator);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.board__line > :last-child {
+  flex: none;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.board__more {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-top: 9px;
+  border-top: 2px solid var(--separator);
+  color: var(--tint-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.board__stamp {
+  float: right;
+  margin: 2px 0 6px 10px;
+  padding: 3px 11px 5px;
+  border: 3px solid var(--good);
+  border-radius: 6px;
+  color: var(--good);
+  font-family: var(--font-lettering);
+  font-size: 19px;
+  line-height: 1.1;
+  transform: rotate(-7deg);
+}
+
+.start-btn {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 0 16px 4px;
+  border-radius: 10px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-family: var(--font-lettering);
+  font-size: 28px;
+  box-shadow: 0 5px 0 var(--mustard-edge);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.start-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--mustard-edge);
+}
+
+.btn--dark {
+  background: var(--wall-dark);
+  color: var(--cream);
+  font-size: 16px;
+}
+
+.btn-row > .btn--inline {
+  flex: none;
+}
+
+/* --- Notes on the wall -------------------------------------------------------- */
+.plan-time {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.plan-time--row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.plan-time__text,
+.wall-note {
+  color: var(--on-wall-2);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.plan-time__text strong {
+  color: var(--text);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 3px solid var(--wall-line);
+  color: var(--on-wall-2);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.notice .btn {
+  flex: none;
+  min-height: 44px;
+}
+
+.tag-btn {
+  min-height: 46px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--wall-dark);
+  color: var(--cream);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.tag-btn[aria-pressed='true'] {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+/* --- The week ------------------------------------------------------------------ */
+.week-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 66px;
+  padding: 8px 14px;
+  text-align: left;
+}
+
+.week-row + .week-row {
+  border-top: 2px solid var(--separator);
+}
+
+.week-row:active {
+  background: var(--fill);
+}
+
+.week-row__day {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+  padding: 4px 0 5px;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.week-row__number {
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.week-row--today .week-row__day {
+  background: var(--mustard);
+  color: var(--ink);
+}
+
+.week-row--today .week-row__number {
+  color: inherit;
+}
+
+.week-row__oar {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 26px;
+}
+
+.week-row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.week-row__title {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.week-row__main--rest .week-row__title {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.week-row__sub {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+/* --- The log -------------------------------------------------------------------- */
+.pace-plate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  text-align: left;
+}
+
+.pace-plate:active {
+  opacity: 0.85;
+}
+
+.pace-plate__label {
+  display: block;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pace-plate .digits {
+  font-size: 36px;
+  line-height: 1.1;
+}
+
+.pace-plate__more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--tint-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.digits {
+  display: inline-flex;
+  font-family: var(--font-lettering);
+  line-height: 1;
+}
+
+.digits__cell {
+  width: 0.64em;
+  text-align: center;
+}
+
+.digits__mark {
+  width: 0.32em;
+  text-align: center;
+}
+
+/* --- Settings --------------------------------------------------------------------- */
+.setup > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--tint-text);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.setup > summary::-webkit-details-marker {
+  display: none;
+}
+
+.setup > summary::after {
+  content: '+';
+  margin-left: 8px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.setup[open] > summary::after {
+  content: '\2212';
+}
+
+/* Small phones: shorter shafts, so the start button stays in reach. */
+@media (max-height: 740px) {
+  .rack__oar {
+    clip-path: inset(0 0 40px);
+  }
+
+  .rack__plate {
+    margin-top: -44px;
+  }
+
+  .rack__done {
+    top: 120px;
+  }
+
+  .board {
+    padding-top: 12px;
+  }
+
+  .board__line {
+    padding: 5px 0;
+  }
+}

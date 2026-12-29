@@ -1,13 +1,12 @@
 /**
- * The workout player: one step at a time with a countdown for timed steps,
- * targets (pace, rate, reps), a rep counter for strength exercises, beeps,
- * haptics and a screen that stays on.
+ * The workout player, out on the water: one step at a time with a countdown for
+ * timed steps, targets (pace, rate, reps), beeps, haptics and a screen that
+ * stays on.
  */
 import { useEffect, useRef, useState } from 'react';
-import { bottomOfRange } from '@/domain/exercises';
-import { formatClock } from '@/domain/paces';
+import { formatClock, formatPaceRange, zonePace } from '@/domain/paces';
 import type { WorkoutTemplate } from '@/domain/types';
-import { paceText, rateText, stepAmount } from '@/domain/workout';
+import { isHardPiece, shortDuration, stepAmount, type TimelineStep } from '@/domain/workout';
 import { haptic } from '@/services/haptics';
 import { beep, setSoundEnabled, unlockAudio } from '@/services/sound';
 import { stepElapsedMs, totalElapsedMs, usePlayer } from '@/state/player';
@@ -15,11 +14,12 @@ import { navigate } from '@/state/router';
 import { useTwoKSplit } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { actionSheet, confirmDialog } from '@/ui/confirm';
-import { MODALITY_COLOR } from '@/ui/format';
-import { Icon } from '@/ui/Icon';
+import { Digits } from '@/ui/Digits';
 import { Page } from '@/ui/overlay';
+import { BoathouseDoors, Scull, Water, type Effort } from '@/ui/water';
 
-const RING = 2 * Math.PI * 118;
+/** Within this time after the start the doors still open; a resumed workout is already on the water. */
+const DOORS_MS = 1500;
 
 /** Keeps the screen on while the player is open (where the browser allows it). */
 function useWakeLock() {
@@ -54,12 +54,42 @@ function finishWorkout() {
   navigate.sheet({ name: 'log', result, template: result.template, scheduledId: result.scheduledId });
 }
 
+function effortOf(step: TimelineStep): Effort {
+  if (step.kind === 'exercise' || step.roundRest) return 'still';
+  return isHardPiece(step.step) ? 'hard' : 'easy';
+}
+
+/** Seconds per stroke, from the middle of the target rate. */
+function strokeSeconds(step: TimelineStep): number | undefined {
+  if (effortOf(step) === 'still' || step.kind === 'rest') return undefined;
+  const rate = step.step.target?.rate;
+  return 60 / (rate ? (rate[0] + rate[1]) / 2 : 20);
+}
+
+/** The whole session as a course, with the boat where you are. */
+function CourseBar({ timeline, index, progress }: { timeline: readonly TimelineStep[]; index: number; progress: number }) {
+  const total = timeline.reduce((sum, step) => sum + step.estimateSec, 0) || 1;
+  const done = timeline.slice(0, index).reduce((sum, step) => sum + step.estimateSec, 0) + (timeline[index]?.estimateSec ?? 0) * progress;
+  return (
+    <div className="course-bar" role="img" aria-label={`${Math.round((done / total) * 100)}% of the session done`}>
+      {timeline.map((step) => (
+        <span key={step.index} className={`course-bar__piece course-bar__piece--${step.kind === 'rest' ? 'rest' : effortOf(step)}`} style={{ flexGrow: step.estimateSec }} />
+      ))}
+      <span className="course-bar__boat" style={{ left: `${(done / total) * 100}%` }} />
+    </div>
+  );
+}
+
 export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplate; scheduledId?: string }) {
   const active = usePlayer((state) => state.active);
   const timeline = usePlayer((state) => state.timeline);
   const sound = useApp((state) => state.prefs.sound);
   const split = useTwoKSplit();
   const [now, setNow] = useState(() => Date.now());
+  const [doors] = useState(() => {
+    const running = usePlayer.getState().active;
+    return !running || Date.now() - running.startedAtMs < DOORS_MS;
+  });
   const started = useRef(false);
   const lastIndex = useRef<number | undefined>(undefined);
   const lastBeep = useRef<string>('');
@@ -75,9 +105,8 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
     if (started.current) return;
     started.current = true;
     const player = usePlayer.getState();
-    const { progression } = useApp.getState();
     if (!player.active) {
-      player.start(template, split, progression, scheduledId);
+      player.start(template, split, scheduledId);
       return;
     }
     if (player.active.template.id === template.id && player.active.scheduledId === scheduledId) return;
@@ -87,7 +116,7 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
       confirmLabel: 'Start new',
       cancelLabel: 'Continue',
     }).then((ok) => {
-      if (ok) usePlayer.getState().start(template, split, useApp.getState().progression, scheduledId);
+      if (ok) usePlayer.getState().start(template, split, scheduledId);
     });
   }, [template, scheduledId, split]);
 
@@ -144,8 +173,8 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
   const step = active ? timeline[active.index] : undefined;
   if (!active || !step) {
     return (
-      <Page title={template.title}>
-        <p className="hint px-1">Getting the workout ready…</p>
+      <Page title={template.title} bare className="course">
+        {null}
       </Page>
     );
   }
@@ -158,13 +187,14 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
   const isLast = active.index >= timeline.length - 1;
   const next = timeline[active.index + 1];
   const paused = active.pausedAtMs !== undefined;
-  const isRest = step.kind === 'rest';
-  const color = isRest ? 'var(--slot)' : MODALITY_COLOR[active.template.modality];
-  const pace = paceText(step.step.target, active.split);
-  const rate = rateText(step.step.target?.rate);
-  const repsValue = active.reps[step.index];
-  const tracksReps = Boolean(step.step.exerciseId);
-  const amount = stepAmount(step.step);
+  const target = step.step.target;
+  const pace = target?.zone ? formatPaceRange(zonePace(active.split, target.zone, target.paceOffsetSec ?? 0)).replace('–', ' to ') : '';
+  const rate = target?.rate ? `${target.rate[0]} to ${target.rate[1]}` : '';
+  const strength = step.kind === 'exercise';
+  const amount = step.step.reps ?? (step.step.holdSec ? `${step.step.holdSec}` : step.step.distanceM ? `${step.step.distanceM}` : '');
+  const unit = step.step.reps ? 'reps' : step.step.holdSec ? 'seconds' : step.step.distanceM ? 'metres' : '';
+  // The last timed step has run out: only finishing is left.
+  const over = isLast && (!timed || remaining <= 0);
 
   const act = (run: () => void) => {
     unlockAudio();
@@ -172,150 +202,92 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
     run();
     setNow(Date.now());
   };
+  const togglePause = () => act(() => (paused ? usePlayer.getState().resume() : usePlayer.getState().pause()));
+  const goNext = () => act(isLast ? finishWorkout : () => usePlayer.getState().next());
 
   return (
-    <Page title={active.template.title} bare>
-      <div
-        className="flex h-full flex-col"
-        style={{ paddingTop: 'max(env(safe-area-inset-top), 12px)', paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}
-        onPointerDown={unlockAudio}
-      >
-        <header className="flex items-center gap-2 px-3">
-          <button type="button" className="icon-btn" aria-label="End workout" onClick={close}>
-            <span className="icon-btn icon-btn--filled">
-              <Icon name="close" size={16} strokeWidth={2.6} />
-            </span>
+    <Page title={active.template.title} bare className="course">
+      <Water effort={effortOf(step)} paused={paused} />
+      <div className="course__inner" onPointerDown={unlockAudio}>
+        <header className="course__header">
+          <div className="min-w-0">
+            <div className="course__title">{active.template.title}</div>
+            <div className="course__sub">
+              {formatClock(total)} on the water, step {active.index + 1} of {timeline.length}
+            </div>
+          </div>
+          <button type="button" className="course__end" aria-label="End workout" onClick={close}>
+            End
           </button>
-          <div className="min-w-0 flex-1 text-center">
-            <div className="truncate text-[15px] font-semibold">{active.template.title}</div>
-            <div className="text-[13px] tabular-nums text-ink-2">
-              {formatClock(total)} · step {active.index + 1} of {timeline.length}
-            </div>
-          </div>
-          <span className="w-[44px]" />
         </header>
-        <div className="mx-4 mt-2 h-1 overflow-hidden rounded-full bg-fill">
-          <div className="h-full rounded-full bg-tint transition-[width]" style={{ width: `${((active.index + (timed ? progress : 0)) / timeline.length) * 100}%` }} />
-        </div>
+        <CourseBar timeline={timeline} index={active.index} progress={progress} />
 
-        <main className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-5 text-center">
-          <div className="text-[14px] font-semibold uppercase tracking-wide" style={{ color }}>
-            {step.blockTitle}
-            {step.rounds > 1 ? ` · round ${step.round} of ${step.rounds}` : ''}
-          </div>
-          <h1 className="text-[30px] font-bold leading-tight">{step.label}</h1>
-
-          <div className="relative flex h-[256px] w-[256px] items-center justify-center">
-            <svg className="progress-ring absolute inset-0" viewBox="0 0 256 256" aria-hidden="true">
-              <circle cx="128" cy="128" r="118" fill="none" stroke="var(--fill-strong)" strokeWidth="10" />
-              {timed ? (
-                <circle
-                  cx="128"
-                  cy="128"
-                  r="118"
-                  fill="none"
-                  stroke={color}
-                  strokeWidth="10"
-                  strokeLinecap="round"
-                  strokeDasharray={RING}
-                  strokeDashoffset={RING * progress}
-                  transform="rotate(-90 128 128)"
-                />
-              ) : null}
-            </svg>
-            <div className="flex flex-col items-center">
-              <span className="timer-digits text-[64px] leading-none" aria-live="off">
-                {timed ? formatClock(Math.ceil(remaining)) : formatClock(elapsed)}
+        <main className={`course__main${strength ? ' course__main--strength' : ''}`}>
+          <h1 className="course__step">{step.label}</h1>
+          <p className="course__round">{step.rounds > 1 ? `${strength || step.blockTitle.includes('surges') ? 'Round' : 'Piece'} ${step.round} of ${step.rounds}` : step.blockTitle}</p>
+          {timed ? (
+            <Digits className="course__time" value={formatClock(Math.ceil(remaining))} />
+          ) : (
+            <div className="course__amount">
+              {amount.replace('-', ' to ')}
+              <span>
+                {unit}
+                {step.step.perSide ? ', each side' : ''}
               </span>
-              <span className="mt-2 text-[15px] text-ink-2">{paused ? 'Paused' : timed ? 'left' : amount ? `target ${amount}` : 'tap Done when finished'}</span>
             </div>
+          )}
+          {pace ? (
+            <p className="course__target">
+              Hold {pace}
+              {rate ? <span>{rate} strokes a minute</span> : null}
+            </p>
+          ) : null}
+          {step.step.cue ? <p className="course__cue">{step.step.cue}</p> : null}
+          <div className="course__boat">
+            <Scull strokeSec={strokeSeconds(step)} paused={paused} />
           </div>
-
-          {pace || rate || step.step.target?.feel ? (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {pace ? <span className="rounded-full bg-fill px-3 py-1.5 text-[17px] font-semibold tabular-nums">{pace}</span> : null}
-              {rate ? <span className="rounded-full bg-fill px-3 py-1.5 text-[17px] font-semibold">{rate}</span> : null}
-              {!pace && step.step.target?.feel ? <span className="text-[15px] text-ink-2">{step.step.target.feel}</span> : null}
-            </div>
-          ) : null}
-          {timed && amount && !step.step.durationSec ? <div className="text-[15px] text-ink-2">{amount}</div> : null}
-          {step.step.cue ? <p className="max-w-[340px] text-[15px] text-ink-2">{step.step.cue}</p> : null}
-
-          {tracksReps ? (
-            <div className="flex flex-col items-center gap-1.5">
-              <span className="text-[13px] font-semibold uppercase tracking-wide text-ink-2">{step.step.holdSec ? 'Seconds held' : 'Reps done'}</span>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  className="flex h-12 w-12 items-center justify-center rounded-full bg-fill"
-                  aria-label="One less"
-                  onClick={() => act(() => usePlayer.getState().setReps(step.index, Math.max(0, (repsValue ?? bottomOfRange(step.step.reps)) - 1)))}
-                >
-                  <Icon name="minus" size={22} strokeWidth={2.6} />
-                </button>
-                <span className="timer-digits min-w-[64px] text-[40px]">{repsValue ?? '–'}</span>
-                <button
-                  type="button"
-                  className="flex h-12 w-12 items-center justify-center rounded-full bg-fill"
-                  aria-label="One more"
-                  onClick={() =>
-                    act(() =>
-                      usePlayer.getState().setReps(step.index, repsValue === undefined ? (step.step.holdSec ?? bottomOfRange(step.step.reps)) : repsValue + (step.step.holdSec ? 5 : 1)),
-                    )
-                  }
-                >
-                  <Icon name="plus" size={22} strokeWidth={2.6} />
-                </button>
-              </div>
-            </div>
-          ) : null}
         </main>
 
-        <footer className="flex flex-col gap-3 px-5">
-          {next ? (
-            <div className="text-center text-[15px] text-ink-2">
-              Next: <span className="font-semibold text-ink">{next.label}</span>
-              {next.durationSec ? ` · ${formatClock(next.durationSec)}` : stepAmount(next.step) ? ` · ${stepAmount(next.step)}` : ''}
-            </div>
-          ) : (
-            <div className="text-center text-[15px] text-ink-2">Last step</div>
-          )}
-          <div className="flex items-center justify-between gap-4">
-            <button
-              type="button"
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-fill disabled:opacity-40"
-              aria-label="Previous step"
-              disabled={active.index === 0}
-              onClick={() => act(() => usePlayer.getState().previous())}
-            >
-              <Icon name="skip-back" size={24} />
-            </button>
-            <button
-              type="button"
-              className="flex h-[76px] w-[76px] items-center justify-center rounded-full text-white shadow-float"
-              style={{ background: paused ? 'var(--tint)' : color }}
-              aria-label={paused ? 'Resume' : 'Pause'}
-              onClick={() => act(() => (paused ? usePlayer.getState().resume() : usePlayer.getState().pause()))}
-            >
-              <Icon name={paused ? 'play' : 'pause'} size={34} filled />
-            </button>
-            {isLast ? (
-              <button type="button" className="flex h-14 min-w-14 items-center justify-center rounded-full bg-tint px-4 font-semibold text-on-tint" onClick={() => act(finishWorkout)}>
-                Finish
-              </button>
+        <footer className="course__footer">
+          <p className="course__next">
+            {paused ? (
+              'Paused'
+            ) : next ? (
+              <>
+                Next: {next.label}
+                {next.durationSec ? `, ${shortDuration(next.durationSec)}` : stepAmount(next.step) && next.label !== stepAmount(next.step) ? `, ${stepAmount(next.step)}` : ''}
+              </>
             ) : (
-              <button
-                type="button"
-                className="flex h-14 w-14 items-center justify-center rounded-full bg-fill"
-                aria-label={timed ? 'Skip to the next step' : 'Done, next step'}
-                onClick={() => act(() => usePlayer.getState().next())}
-              >
-                <Icon name={timed ? 'skip-forward' : 'check'} size={24} strokeWidth={2.4} />
-              </button>
+              'Last one, then you are done'
+            )}
+          </p>
+          <div className="course__controls">
+            <button type="button" className="course__btn" aria-label="Previous step" disabled={active.index === 0} onClick={() => act(() => usePlayer.getState().previous())}>
+              Back
+            </button>
+            {timed && !over ? (
+              <>
+                <button type="button" className="course__btn course__btn--main" onClick={togglePause}>
+                  {paused ? 'Row on' : 'Pause'}
+                </button>
+                <button type="button" className="course__btn" aria-label={isLast ? 'Finish' : 'Skip to the next step'} onClick={goNext}>
+                  {isLast ? 'Finish' : 'Skip'}
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="course__btn course__btn--main" aria-label={isLast ? 'Finish' : 'Done, next step'} onClick={goNext}>
+                  {isLast ? 'Finish' : 'Done'}
+                </button>
+                <button type="button" className="course__btn" onClick={togglePause}>
+                  {paused ? 'Go on' : 'Pause'}
+                </button>
+              </>
             )}
           </div>
         </footer>
       </div>
+      {doors ? <BoathouseDoors /> : null}
     </Page>
   );
 }

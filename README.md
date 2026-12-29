@@ -1,34 +1,29 @@
-# Fynn Fit
+# Hoes!
 
-A mobile-first training planner (installable web app) for the ergometer,
-calisthenics and home workouts, planned around your Google Calendar. Part of
-the Fynn apps: same look as the Fynn food and spending tracker.
+A small training app for the iPhone Home Screen: today's workout, a timer and
+a logbook for the erg and strength training, planned around club rowing and
+Google Calendar. (Dutch *hoes*: a cover, such as the one over a boat.)
 
-- **Today and smart timeline**: your calendar, free slots and the recommended
-  session with its exact time; one tap adds it to the calendar.
-- **Training plan**: a periodised hard/easy week with strength built in
-  (quality erg on Tuesday, strength + easy erg on Thursday, club rowing on
-  Friday and Sunday), seasons, 4-week cycles, readiness and recovery rules,
-  paces from your 2k split.
-- **Library and builder**: 22 built-in workouts plus the plan's sessions, and
-  your own workouts.
-- **Player**: interval timer that keeps time from timestamps, rep counter,
-  beeps, vibration, screen kept on.
-- **Planner and progress**: week view, targets, streak, minutes by type, erg
-  distance, easy/hard balance, tests and paces, strength levels.
-- **Running (v1.1)**: log a run by hand (Start button > Log a run): distance,
-  time, feel; pace and kcal (about 1 kcal per kg per km) are worked out. Runs
-  count in the weekly minutes, energy and a "Running this week" stat, but the
-  training plan and recommendations ignore them. Calendar events such as
-  "run", "hardlopen" or "parkrun" show as runs.
-- **Google Calendar**: reads busy time and workouts, writes planned workouts
-  (intervals in the description, reminder, done mark, kcal for the suite).
-  Demo calendar mode works without any setup.
+- **Today**, in the boathouse: the week as a rack of oars, the workout on the
+  board, one button to start, and a check for a bad morning.
+- **The timer**, out on the water: the doors open and the session is a rowing
+  course with the clock, the pace to hold and what comes next. It keeps time
+  from timestamps, beeps, vibrates and keeps the screen on.
+- **Week**: a hard erg on Tuesday, strength and easy erg on Thursday, club
+  rowing on Friday and Sunday, in 4-week cycles with paces from your 2k.
+- **Log**: sessions, charts, 2k tests and paces.
+- **Google Calendar**: finds free time, adds the planned workouts, and puts a
+  weekly "log your rowing" reminder right after each club session. A demo
+  calendar works without any setup.
 
-**Fynn food tracker** lives in [`fynn/`](fynn/) and is published on the same
+The app was called Fynn Fit before version 2. The address, the storage names,
+the backup format and the calendar event fields keep the old name on purpose:
+data that people already have depends on them.
+
+**Chapsels, the food tracker,** lives in [`fynn/`](fynn/) and is published on the same
 GitHub Pages site at `/fynn-fit/fynn/` (the workflow builds both apps). Its
 quick-add page for the Claude Home Screen widget is `/fynn-fit/fynn/quick.html`.
-The two apps have separate service workers; Fynn Fit's skips `/fynn/`.
+The two apps have separate service workers; this app's skips `/fynn/`.
 
 No AI service and no API key: all recommendations are rule-based and run on
 the device. Data stays on the device (IndexedDB).
@@ -67,10 +62,11 @@ opens the normal sign-in page instead). Scopes: `calendar.readonly` and
 ## Code map
 
 - `src/domain`: the model and pure logic (plan rules, paces, slots,
-  recommendations, library, stats). No React, fully unit tested.
+  recommendations, reminders, stats). No React, fully unit tested.
 - `src/services`: storage (IndexedDB → localStorage → memory), Google auth
   and Calendar API, calendar providers (Google and demo), sharing with the
   suite, sound, haptics.
 - `src/state`: zustand stores (app data, router, player, UI) and selectors.
-- `src/screens` and `src/ui`: the screens and shared components (Tailwind
-  CSS v4 on the Fynn design tokens).
+- `src/screens` and `src/ui`: the screens and shared components.
+- `src/styles`: Tailwind CSS v4 on the tokens in `tokens.css`; `boathouse.css`
+  and `water.css` hold the two looks.

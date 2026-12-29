@@ -1,6 +1,6 @@
 /**
  * Service worker registration. The worker caches the whole app, so after the
- * first visit Fynn Fit opens and runs workouts without a connection. When a new
+ * first visit Hoes! opens and runs workouts without a connection. When a new
  * version has been downloaded the app asks before switching to it, so an
  * update never interrupts something that is being typed.
  */

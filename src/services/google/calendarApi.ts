@@ -3,7 +3,7 @@
  * app needs: list calendars, list events, insert, patch and delete events.
  */
 import { parseISODate } from '@/domain/dates';
-import type { AppEventInfo, CalendarEvent, CalendarInfo, Intensity, Modality } from '@/domain/types';
+import type { AppEventInfo, CalendarEvent, CalendarInfo, Intensity, Modality, Weekday } from '@/domain/types';
 
 const BASE = 'https://www.googleapis.com/calendar/v3';
 
@@ -45,7 +45,7 @@ async function call<T>(fetcher: Fetch, token: string, path: string, init: Reques
   if (!response.ok) {
     const message = body?.error?.message ?? `Google Calendar answered with error ${response.status}.`;
     if (response.status === 403 && /insufficient|scope/i.test(message)) {
-      throw new GoogleAuthError('Fynn Fit needs permission to see and add calendar events. Connect again and allow both.');
+      throw new GoogleAuthError('Hoes! needs permission to see and add calendar events. Connect again and allow both.');
     }
     throw new GoogleApiError(message, response.status);
   }
@@ -82,6 +82,7 @@ function appInfo(privateProps: Record<string, string> | undefined): AppEventInfo
   const modality = MODALITIES.find((item) => item === privateProps.fynnModality);
   const intensity = INTENSITIES.find((item) => item === privateProps.fynnIntensity);
   const kcal = Number(privateProps.fynnKcal);
+  const logReminder = Number(privateProps.fynnLogReminder);
   return {
     scheduledId: privateProps.fynnScheduledId || undefined,
     templateId: privateProps.fynnTemplateId || undefined,
@@ -89,6 +90,7 @@ function appInfo(privateProps: Record<string, string> | undefined): AppEventInfo
     intensity,
     done: privateProps.fynnDone === 'true',
     kcal: Number.isFinite(kcal) && kcal > 0 ? kcal : undefined,
+    logReminder: Number.isInteger(logReminder) && logReminder >= 1 && logReminder <= 7 ? (logReminder as Weekday) : undefined,
   };
 }
 
@@ -112,6 +114,7 @@ export function fromGoogleEvent(item: GoogleEventItem, calendarId: string): Cale
     busy: item.transparency !== 'transparent' && !declined,
     htmlLink: item.htmlLink,
     recurring: Boolean(item.recurringEventId),
+    seriesId: item.recurringEventId,
     app: appInfo(item.extendedProperties?.private),
   };
 }
@@ -124,6 +127,10 @@ export interface EventDraft {
   endMs: number;
   /** Minutes before the start, or null for no reminder. */
   reminderMin: number | null;
+  /** Repeat every week. */
+  weekly?: boolean;
+  /** Show as free time, so it never blocks anything. */
+  free?: boolean;
   app: AppEventInfo;
 }
 
@@ -139,6 +146,8 @@ export function toGoogleBody(draft: Partial<EventDraft>, timeZone: string): Reco
         ? { useDefault: false, overrides: [] }
         : { useDefault: false, overrides: [{ method: 'popup', minutes: Math.max(0, Math.round(draft.reminderMin)) }] };
   }
+  if (draft.weekly) body.recurrence = ['RRULE:FREQ=WEEKLY'];
+  if (draft.free) body.transparency = 'transparent';
   if (draft.app) {
     const props: Record<string, string> = { fynnFit: '1' };
     if (draft.app.scheduledId) props.fynnScheduledId = draft.app.scheduledId;
@@ -147,6 +156,7 @@ export function toGoogleBody(draft: Partial<EventDraft>, timeZone: string): Reco
     if (draft.app.intensity) props.fynnIntensity = draft.app.intensity;
     props.fynnDone = draft.app.done ? 'true' : 'false';
     if (draft.app.kcal) props.fynnKcal = String(Math.round(draft.app.kcal));
+    if (draft.app.logReminder) props.fynnLogReminder = String(draft.app.logReminder);
     body.extendedProperties = { private: props };
   }
   return body;

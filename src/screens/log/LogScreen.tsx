@@ -5,16 +5,21 @@ import { formatClock, formatSplit } from '@/domain/paces';
 import { formatRunPace, runPaceSecPerKm } from '@/domain/stats';
 import type { CompletedSession } from '@/domain/types';
 import { navigate } from '@/state/router';
+import { useTwoKSplit } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { toast } from '@/state/toast';
-import { IntensityBadge, ModalityBadge, ModalityIcon } from '@/ui/badges';
+import { useUi } from '@/state/ui';
 import { confirmDialog } from '@/ui/confirm';
-import { Empty, Group, Row } from '@/ui/controls';
-import { formatKm, formatMinutes } from '@/ui/format';
+import { Empty, Group, Row, Segmented } from '@/ui/controls';
+import { Digits } from '@/ui/Digits';
+import { FEEL_LABEL } from '@/ui/fields';
+import { formatKm, formatMeters, formatMinutes } from '@/ui/format';
 import { Icon } from '@/ui/Icon';
+import { Blade, oarForModality } from '@/ui/oars';
 import { NavAction, Page } from '@/ui/overlay';
+import { Charts } from './Charts';
 
-export function HistoryPage() {
+function Sessions() {
   const sessions = useApp((state) => state.sessions);
   const weeks = useMemo(() => {
     const map = new Map<string, CompletedSession[]>();
@@ -25,52 +30,81 @@ export function HistoryPage() {
     return [...map.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
   }, [sessions]);
 
-  return (
-    <Page
-      title="All sessions"
-      action={
-        <NavAction onClick={() => navigate.sheet({ name: 'log' })}>
-          <Icon name="plus" size={22} />
-        </NavAction>
-      }
-    >
-      {weeks.length === 0 ? (
-        <Empty emoji="📒" title="Nothing logged yet">
-          Finish a workout with the timer, or log one with the plus button.
-        </Empty>
-      ) : (
-        weeks.map(([monday, items]) => (
-          <section key={monday}>
-            <div className="section-head px-1">
-              <h3 className="group__title !m-0">{formatWeekRange(monday)}</h3>
-              <span className="text-[13px] text-ink-2">{formatMinutes(items.reduce((sum, item) => sum + item.durationMin, 0))}</span>
-            </div>
-            <div className="group">
-              {items.map((session) => (
-                <button key={session.id} type="button" className="row" onClick={() => navigate.push({ name: 'session', sessionId: session.id })}>
-                  <ModalityIcon modality={session.modality} size={34} />
-                  <span className="row__main">
-                    <span className="row__label">{session.title}</span>
-                    <span className="row__sub" style={{ display: 'block' }}>
-                      {formatDayMonth(session.date)} · {session.durationMin} min
-                      {session.erg?.meters ? ` · ${session.erg.meters.toLocaleString('nl-NL')} m` : ''}
-                      {session.run?.meters ? ` · ${formatKm(session.run.meters)}` : ''}
-                      {session.rpe ? ` · effort ${session.rpe}/10` : ''}
-                      {session.demo ? ' · sample' : ''}
-                    </span>
-                  </span>
-                  <Icon name="chevron-right" size={16} className="row__chevron" strokeWidth={2.4} />
-                </button>
-              ))}
-            </div>
-          </section>
-        ))
-      )}
-    </Page>
-  );
+  if (weeks.length === 0) {
+    return <Empty title="The logbook is empty">Finish a workout with the timer, or log one with the plus button.</Empty>;
+  }
+  return weeks.map(([monday, items]) => (
+    <section key={monday}>
+      <div className="section-head">
+        <h2 className="group__title">{formatWeekRange(monday)}</h2>
+        <span className="group__title">{formatMinutes(items.reduce((sum, item) => sum + item.durationMin, 0))}</span>
+      </div>
+      <div className="group">
+        {items.map((session) => (
+          <button key={session.id} type="button" className="row" onClick={() => navigate.push({ name: 'session', sessionId: session.id })}>
+            <Blade kind={oarForModality(session.modality)} />
+            <span className="row__main">
+              <span className="row__label">{session.title}</span>
+              <span className="row__sub" style={{ display: 'block' }}>
+                {[
+                  formatDayMonth(session.date),
+                  `${session.durationMin} min`,
+                  session.erg?.meters ? formatMeters(session.erg.meters) : '',
+                  session.run?.meters ? formatKm(session.run.meters) : '',
+                  session.rpe ? `effort ${session.rpe}/10` : session.feel ? FEEL_LABEL[session.feel].toLowerCase() : '',
+                  session.demo ? 'sample' : '',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+              </span>
+            </span>
+            <Icon name="chevron-right" size={16} className="row__chevron" strokeWidth={2.4} />
+          </button>
+        ))}
+      </div>
+    </section>
+  ));
 }
 
-const FEEL_TEXT = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard', race: 'All out' } as const;
+export function LogScreen() {
+  const view = useUi((state) => state.logView);
+  const setView = useUi((state) => state.setLogView);
+  const split = useTwoKSplit();
+  return (
+    <main className="screen">
+      <div className="screen__inner stack">
+        <header className="large-header">
+          <div className="large-header__row">
+            <h1 className="large-title">Log</h1>
+            <button type="button" className="icon-btn" aria-label="Log a workout" onClick={() => navigate.sheet({ name: 'log' })}>
+              <Icon name="plus" size={26} strokeWidth={2.4} />
+            </button>
+          </div>
+        </header>
+        <Segmented
+          label="View"
+          value={view}
+          options={[
+            { value: 'sessions', label: 'Sessions' },
+            { value: 'charts', label: 'Charts' },
+          ]}
+          onChange={setView}
+        />
+        <button type="button" className="pace-plate" onClick={() => navigate.push({ name: 'tests' })}>
+          <span>
+            <span className="pace-plate__label">Your 2k</span>
+            <Digits value={formatClock(split * 4)} />
+          </span>
+          <span className="pace-plate__more">
+            Tests and paces
+            <Icon name="chevron-right" size={16} strokeWidth={2.6} />
+          </span>
+        </button>
+        {view === 'sessions' ? <Sessions /> : <Charts />}
+      </div>
+    </main>
+  );
+}
 
 export function SessionPage({ sessionId }: { sessionId: string }) {
   const session = useApp((state) => state.sessions.find((item) => item.id === sessionId));
@@ -99,7 +133,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
 
   return (
     <Page
-      title={session.title}
+      title={formatDayMonth(session.date)}
       action={
         <NavAction onClick={() => navigate.sheet({ name: 'log', sessionId: session.id })}>
           Edit
@@ -107,19 +141,15 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
       }
     >
       <section className="flex flex-col gap-2 px-1">
-        <h2 className="text-[26px] font-bold leading-tight">{session.title}</h2>
+        <h2 className="font-display text-[32px] leading-tight">{session.title}</h2>
         <p className="text-[15px] text-ink-2">
-          {formatDayLong(session.date)} · {formatTime(session.startedAtMs)}
+          {formatDayLong(session.date)}, {formatTime(session.startedAtMs)}
         </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <ModalityBadge modality={session.modality} extra={session.modalities} />
-          <IntensityBadge intensity={session.intensity} />
-        </div>
       </section>
 
       <Group>
         <Row label="Duration" value={formatMinutes(session.durationMin)} />
-        {session.feel ? <Row label="Felt" value={FEEL_TEXT[session.feel]} /> : null}
+        {session.feel ? <Row label="Felt" value={FEEL_LABEL[session.feel]} /> : null}
         {session.rpe ? <Row label="Effort" value={`${session.rpe}/10`} /> : null}
         <Row label="Energy (estimate)" value={`${session.kcal} kcal`} />
       </Group>
@@ -156,7 +186,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
             <Row
               key={exercise.exerciseId}
               label={exercise.name}
-              sub={`${LADDERS[exercise.exerciseId]?.name ?? 'Exercise'} · target ${exercise.target}${exercise.topOfRange ? ' · top of the range ✓' : ''}`}
+              sub={`${LADDERS[exercise.exerciseId]?.name ?? 'Exercise'}, target ${exercise.target}$`}
               value={exercise.rounds.join(' · ')}
             />
           ))}

@@ -1,7 +1,7 @@
 /**
- * Strength progression ladders for the Thursday circuit. When every round of
- * an exercise reaches the top of its rep range, the next session shows the
- * next harder variation.
+ * The strength exercises of the Thursday circuit, each with easier and harder
+ * variations. The app uses the variation stored on the device, or the start
+ * level.
  */
 import type { Equipment, MuscleGroup, Progression } from './types';
 
@@ -111,24 +111,4 @@ export function topOfRange(reps: string | undefined): number {
   if (!reps) return 0;
   const numbers = reps.match(/\d+/g)?.map(Number) ?? [];
   return numbers.length ? Math.max(...numbers) : 0;
-}
-
-/** The lower end of a rep range: "15-20" → 15. */
-export function bottomOfRange(reps: string | undefined): number {
-  if (!reps) return 0;
-  const numbers = reps.match(/\d+/g)?.map(Number) ?? [];
-  return numbers.length ? Math.min(...numbers) : 0;
-}
-
-/** True when every round reached the top of the range (or the full hold). */
-export function reachedTop(rounds: readonly number[], target: { reps?: string; holdSec?: number }): boolean {
-  if (rounds.length === 0) return false;
-  const goal = target.holdSec ?? topOfRange(target.reps);
-  return goal > 0 && rounds.every((value) => value >= goal);
-}
-
-export function nextLevel(ladderId: string, current: number): number {
-  const ladder = LADDERS[ladderId];
-  if (!ladder) return current;
-  return Math.min(ladder.levels.length - 1, current + 1);
 }

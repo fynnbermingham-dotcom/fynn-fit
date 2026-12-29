@@ -47,6 +47,8 @@ export function defaultPreferences(today = todayISO()): UserFitnessPreferences {
       reminderMin: 30,
       markDone: true,
       emojiTitles: true,
+      logReminder: true,
+      logReminderEvents: {},
     },
     sound: true,
     haptics: true,
@@ -86,6 +88,15 @@ export function normalizePreferences(raw: unknown, today = todayISO()): UserFitn
       if (value === 'appointment' || value === 'fitness' || value === 'club' || value === 'meal') overrides[key] = value;
     }
   }
+  const reminderEvents: UserFitnessPreferences['calendar']['logReminderEvents'] = {};
+  if (isObject(calendar.logReminderEvents)) {
+    for (const day of [1, 2, 3, 4, 5, 6, 7] as const) {
+      const item = calendar.logReminderEvents[day];
+      if (isObject(item) && typeof item.calendarId === 'string' && typeof item.eventId === 'string') {
+        reminderEvents[day] = { calendarId: item.calendarId, eventId: item.eventId, time: hhmm(item.time, '') };
+      }
+    }
+  }
   const reminder = calendar.reminderMin === null ? null : num(calendar.reminderMin, base.calendar.reminderMin ?? 30, 0, 24 * 60);
   return {
     version: 1,
@@ -98,7 +109,8 @@ export function normalizePreferences(raw: unknown, today = todayISO()): UserFitn
       asthma: bool(athlete.asthma, base.athlete.asthma),
     },
     plan: {
-      enabled: bool(plan.enabled, true),
+      // Version 2 has no workout library, so there is nothing to do without the plan.
+      enabled: true,
       cycleStart: isISODate(plan.cycleStart) ? startOfWeek(plan.cycleStart) : base.plan.cycleStart,
       qualityDay: weekday(plan.qualityDay, base.plan.qualityDay),
       strengthDay: weekday(plan.strengthDay, base.plan.strengthDay),
@@ -132,6 +144,8 @@ export function normalizePreferences(raw: unknown, today = todayISO()): UserFitn
       reminderMin: reminder,
       markDone: bool(calendar.markDone, true),
       emojiTitles: bool(calendar.emojiTitles, true),
+      logReminder: bool(calendar.logReminder, true),
+      logReminderEvents: reminderEvents,
     },
     sound: bool(raw.sound, true),
     haptics: bool(raw.haptics, true),

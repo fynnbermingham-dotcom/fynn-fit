@@ -23,7 +23,7 @@ export function eventDraft(item: ScheduledWorkout, prefs: UserFitnessPreferences
   const text = templateToText(item.template, twoKSplitSec);
   return {
     title: eventTitle(item, prefs, extra.done),
-    description: `${text}\n\nPlanned with Fynn Fit.`,
+    description: `${text}\n\nPlanned with Hoes!`,
     startMs: item.startMs,
     endMs: item.endMs,
     reminderMin: item.reminderMin,
