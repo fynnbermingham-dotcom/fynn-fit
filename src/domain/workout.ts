@@ -220,12 +220,6 @@ export function buildTemplate(def: TemplateDef, twoKSplitSec = DEFAULT_TWO_K_SPL
   };
 }
 
-/** Recomputes the length after an edit (custom builder). */
-export function withComputedDuration(template: WorkoutTemplate, twoKSplitSec = DEFAULT_TWO_K_SPLIT): WorkoutTemplate {
-  const seconds = templateDurationSec(template, twoKSplitSec);
-  return { ...template, durationMin: Math.max(1, Math.round(seconds / 60)) };
-}
-
 // --- Text -------------------------------------------------------------------
 
 export function rateText(rate: readonly [number, number] | undefined): string {
@@ -270,6 +264,64 @@ export function templateToText(template: WorkoutTemplate, twoKSplitSec: number):
   }
   if (template.description) lines.push(template.description, '');
   return lines.join('\n').trim();
+}
+
+/** "8 min", "2:30 min" or "20 sec". */
+export function shortDuration(seconds: number): string {
+  if (seconds < 60) return `${Math.round(seconds)} sec`;
+  return seconds % 60 === 0 ? `${seconds / 60} min` : `${formatClock(seconds)} min`;
+}
+
+export interface BoardLine {
+  label: string;
+  amount: string;
+}
+
+/** The session in a few lines, as chalked up on the Today board. */
+export function boardLines(template: WorkoutTemplate): BoardLine[] {
+  const lines: BoardLine[] = [];
+  let warmupSec = 0;
+  const flushWarmup = () => {
+    if (warmupSec > 0) lines.push({ label: 'Warm-up', amount: shortDuration(warmupSec) });
+    warmupSec = 0;
+  };
+  for (const block of template.blocks) {
+    if (block.steps.every((step) => step.kind === 'warmup')) {
+      warmupSec += blockDurationSec(block);
+      continue;
+    }
+    flushWarmup();
+    const [step] = block.steps;
+    if (!step) continue;
+    if (step.kind === 'exercise') {
+      lines.push({ label: block.title, amount: block.rounds === 1 ? '1 round' : `${block.rounds} rounds` });
+    } else if (step.kind === 'cooldown') {
+      lines.push({ label: 'Cool-down', amount: shortDuration(blockDurationSec(block)) });
+    } else if (block.rounds > 1 && block.steps.length === 1) {
+      const name = /^[A-Z][a-z]/.test(step.label) ? step.label.toLowerCase() : step.label;
+      const label = step.distanceM ? step.label : `${shortDuration(step.durationSec ?? 0)} ${name}`;
+      lines.push({ label: `${block.rounds} × ${label}`, amount: block.restBetweenRoundsSec ? `${shortDuration(block.restBetweenRoundsSec)} rest` : '' });
+    } else if (block.rounds > 1) {
+      lines.push({ label: block.title, amount: `${block.rounds} × ${shortDuration(step.durationSec ?? 0)}` });
+    } else {
+      lines.push({ label: block.steps.length === 1 && step.kind !== 'rest' ? step.label : block.title, amount: step.distanceM ? `${step.distanceM} m` : shortDuration(blockDurationSec(block)) });
+    }
+  }
+  flushWarmup();
+  return lines;
+}
+
+/** True for pieces faster than easy rowing. */
+export function isHardPiece(step: WorkoutStep): boolean {
+  return step.target?.zone !== undefined && step.target.zone !== 'zone2';
+}
+
+/** The pace of the main set, such as "2:08 to 2:11", or of the easy row when there is no hard set. */
+export function mainPace(template: WorkoutTemplate, twoKSplitSec: number): string {
+  const steps = template.blocks.flatMap((block) => block.steps).filter((step) => (step.kind === 'work' || step.kind === 'test') && step.target?.zone);
+  const step = steps.find(isHardPiece) ?? steps[0];
+  if (!step?.target?.zone) return '';
+  return formatPaceRange(zonePace(twoKSplitSec, step.target.zone, step.target.paceOffsetSec ?? 0)).replace('–', ' to ');
 }
 
 // --- Player timeline ----------------------------------------------------------

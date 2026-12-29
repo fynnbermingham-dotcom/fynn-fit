@@ -1,5 +1,5 @@
 /**
- * The data model of Fynn Fit. Everything the app stores or exchanges with a
+ * The data model of Hoes!. Everything the app stores or exchanges with a
  * calendar is described here; screens and services only use these types.
  */
 
@@ -138,7 +138,7 @@ export interface CalendarInfo {
   color?: string;
 }
 
-/** Fields Fynn Fit stores on the events it creates. */
+/** Fields Hoes! stores on the events it creates. */
 export interface AppEventInfo {
   scheduledId?: string;
   templateId?: string;
@@ -146,6 +146,8 @@ export interface AppEventInfo {
   intensity?: Intensity;
   done?: boolean;
   kcal?: number;
+  /** Set on the weekly "log your rowing" reminder: the weekday it belongs to. */
+  logReminder?: Weekday;
 }
 
 export interface CalendarEvent {
@@ -163,6 +165,8 @@ export interface CalendarEvent {
   busy: boolean;
   htmlLink?: string;
   recurring?: boolean;
+  /** The id of the whole series, for one event of a recurring series. */
+  seriesId?: string;
   app?: AppEventInfo;
 }
 
@@ -289,6 +293,8 @@ export interface TestResult {
   twoKSplitSec: number;
   sessionId?: string;
   demo?: boolean;
+  /** When it was entered. Missing on the starting value and on results from before version 2. */
+  createdAt?: string;
 }
 
 export interface Readiness {
@@ -311,6 +317,13 @@ export interface TimeWindow {
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+export interface LogReminderEvent {
+  calendarId: string;
+  eventId: string;
+  /** `HH:MM`, local time. */
+  time: string;
+}
+
 export interface CalendarPreferences {
   mode: CalendarSource;
   /** OAuth client ID from Google Cloud, pasted in Settings. */
@@ -325,6 +338,10 @@ export interface CalendarPreferences {
   markDone: boolean;
   /** Start event titles with an emoji for the modality. */
   emojiTitles: boolean;
+  /** Put a weekly reminder in Google Calendar to log club rowing, right after it ends. */
+  logReminder: boolean;
+  /** The reminder series made so far, by weekday. */
+  logReminderEvents: Partial<Record<Weekday, LogReminderEvent>>;
 }
 
 export interface UserFitnessPreferences {

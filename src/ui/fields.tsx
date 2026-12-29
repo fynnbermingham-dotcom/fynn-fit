@@ -41,7 +41,7 @@ export function ClockField({ value, onChange, label, tenths }: { value: number |
   );
 }
 
-const FEEL_LABEL: Record<Feel, string> = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard', race: 'All out' };
+export const FEEL_LABEL: Record<Feel, string> = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard', race: 'All out' };
 
 export function FeelPicker({ value, onChange }: { value: Feel | undefined; onChange(value: Feel | undefined): void }) {
   return (
@@ -52,7 +52,7 @@ export function FeelPicker({ value, onChange }: { value: Feel | undefined; onCha
           type="button"
           role="radio"
           aria-checked={value === feel}
-          className={`rounded-[12px] px-1 py-2.5 text-[15px] font-semibold ${value === feel ? 'bg-tint text-on-tint' : 'bg-fill text-ink'}`}
+          className={`rounded-[12px] px-1 py-2.5 text-[15px] font-semibold ${value === feel ? 'bg-tint-fill text-on-tint' : 'bg-fill text-ink'}`}
           onClick={() => {
             haptic('tap');
             onChange(value === feel ? undefined : feel);
@@ -91,7 +91,7 @@ export function RpePicker({ value, onChange }: { value: number | undefined; onCh
             aria-checked={value === level}
             aria-label={`${level}: ${RPE_WORDS[level]}`}
             className={`h-10 rounded-[9px] text-[15px] font-semibold tabular-nums ${
-              value === level ? 'bg-tint text-on-tint' : value !== undefined && level < value ? 'bg-tint-soft text-tint-text' : 'bg-fill text-ink'
+              value === level ? 'bg-tint-fill text-on-tint' : value !== undefined && level < value ? 'bg-tint-soft text-tint-text' : 'bg-fill text-ink'
             }`}
             onClick={() => {
               haptic('tap');

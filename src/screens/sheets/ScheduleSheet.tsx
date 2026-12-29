@@ -29,7 +29,6 @@ import { toast } from '@/state/toast';
 import { Banner, FieldRow, Group, Stepper } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/overlay';
-import { WorkoutMeta } from '@/ui/workout';
 
 const MINUTE = 60_000;
 
@@ -169,9 +168,8 @@ export function ScheduleSheet({ template, startMs, scheduledId, recommendation }
     >
       <div className="stack">
         <section className="card flex flex-col gap-2">
-          <h3 className="text-[19px] font-bold leading-tight">{template.title}</h3>
-          <p className="text-[15px] text-ink-2">{template.summary}</p>
-          <WorkoutMeta template={{ ...template, durationMin: minutes }} />
+          <h3 className="card__title">{template.title}</h3>
+          <p className="text-[15px] text-ink-2">{minutes} minutes: {template.summary}</p>
         </section>
 
         <Group title="When">

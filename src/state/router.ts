@@ -1,5 +1,5 @@
 /**
- * Navigation. The app has four root tabs; everything else opens on top of
+ * Navigation. The app has three root tabs; everything else opens on top of
  * them as an overlay: a page that slides in from the right, or a sheet that
  * slides up from the bottom.
  *
@@ -10,37 +10,30 @@
  */
 import { create } from 'zustand';
 import type { Recommendation } from '@/domain/recommend';
-import type { ISODate, Modality, WorkoutTemplate } from '@/domain/types';
+import type { ISODate, WorkoutTemplate } from '@/domain/types';
 import type { PlayerResult } from './player';
 
-export const TABS = ['today', 'planner', 'library', 'settings'] as const;
+export const TABS = ['today', 'week', 'log'] as const;
 export type TabId = (typeof TABS)[number];
 
 export type PageRoute =
   | { name: 'workout'; template: WorkoutTemplate; date?: ISODate; scheduledId?: string }
-  | { name: 'builder'; template?: WorkoutTemplate }
   | { name: 'player'; template: WorkoutTemplate; scheduledId?: string }
-  | { name: 'history' }
   | { name: 'session'; sessionId: string }
+  | { name: 'settings' }
   | { name: 'tests' }
   | { name: 'calendarSettings' }
   | { name: 'times' }
   | { name: 'planSettings' }
-  | { name: 'equipment' }
   | { name: 'athlete' }
-  | { name: 'strength' }
-  | { name: 'keywords' }
   | { name: 'data' }
   | { name: 'install' }
   | { name: 'about' };
 
 export type SheetRoute =
   | { name: 'schedule'; template: WorkoutTemplate; startMs?: number; scheduledId?: string; recommendation?: Recommendation }
-  | { name: 'log'; template?: WorkoutTemplate; scheduledId?: string; result?: PlayerResult; date?: ISODate; sessionId?: string; run?: boolean }
-  | { name: 'checkIn'; date: ISODate; title: string; durationMin: number; startMs: number; modality?: Modality }
-  | { name: 'event'; eventId: string }
+  | { name: 'log'; template?: WorkoutTemplate; scheduledId?: string; result?: PlayerResult; date?: ISODate; sessionId?: string }
   | { name: 'scheduled'; scheduledId: string }
-  | { name: 'start' }
   | { name: 'welcome' }
   | { name: 'addTest' }
   | { name: 'planWeek'; monday: ISODate };
@@ -100,10 +93,11 @@ function readHashName(): string {
   }
 }
 
-function tabFromHash(): { tab: TabId; start: boolean } {
+function tabFromHash(): TabId {
   const name = readHashName();
-  const tab = (TABS as readonly string[]).includes(name) ? (name as TabId) : 'today';
-  return { tab, start: name === 'start' };
+  // Shortcuts made before version 2 still say "planner".
+  if (name === 'planner') return 'week';
+  return (TABS as readonly string[]).includes(name) ? (name as TabId) : 'today';
 }
 
 function writeHash(tab: TabId): void {
@@ -189,17 +183,14 @@ export const useRouter = create<RouterState>()((set, get) => {
     });
   }
 
-  const initial = typeof window !== 'undefined' ? tabFromHash() : { tab: 'today' as TabId, start: false };
+  const initial = typeof window !== 'undefined' ? tabFromHash() : 'today';
   if (typeof window !== 'undefined') {
     // A reload leaves stale overlay entries behind; start again from depth 0.
-    writeHash(initial.tab);
-    if (initial.start) {
-      window.setTimeout(() => get().openSheet({ name: 'start' }), 400);
-    }
+    writeHash(initial);
   }
 
   return {
-    tab: initial.tab,
+    tab: initial,
     overlays: [],
     setTab(tab) {
       if (get().tab === tab) return;

@@ -1,18 +1,9 @@
 import type { Intensity, Modality } from '@/domain/types';
 import { formatNumber } from '@/domain/units';
 
-export const MODALITY_LABEL: Record<Modality, string> = {
-  erg: 'Ergometer',
-  calisthenics: 'Calisthenics',
-  home: 'Home',
-  club: 'Club rowing',
-  run: 'Running',
-  other: 'Other sport',
-};
-
 export const MODALITY_SHORT: Record<Modality, string> = {
   erg: 'Erg',
-  calisthenics: 'Calisthenics',
+  calisthenics: 'Strength',
   home: 'Home',
   club: 'Club',
   run: 'Run',
@@ -35,15 +26,6 @@ export const INTENSITY_LABEL: Record<Intensity, string> = {
   moderate: 'Moderate',
   hard: 'Hard',
   max: 'Max',
-};
-
-/** Number of filled bars (of 4) for an intensity. */
-export const INTENSITY_BARS: Record<Intensity, number> = {
-  recovery: 1,
-  easy: 1,
-  moderate: 2,
-  hard: 3,
-  max: 4,
 };
 
 export function formatMinutes(minutes: number): string {

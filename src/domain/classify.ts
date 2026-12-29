@@ -113,6 +113,9 @@ export function classifyEvent(event: CalendarEvent, prefs: Pick<UserFitnessPrefe
     };
   }
 
+  // The app's own "log your rowing" reminder is not rowing.
+  if (event.app?.logReminder) return { ...event, kind: 'appointment', busy: false };
+
   const fitness = override ? override === 'fitness' || override === 'club' : looksLikeFitness(event.title, prefs.fitnessKeywords);
   if (fitness) {
     const club = override ? override === 'club' : any(CLUB_PATTERNS, text) && !any(ERG_PATTERNS, text);

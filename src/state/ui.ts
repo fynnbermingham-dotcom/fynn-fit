@@ -1,30 +1,23 @@
 /** Small bits of screen state that should survive switching tabs. */
 import { create } from 'zustand';
 import { todayISO } from '@/domain/dates';
-import type { ISODate, LibraryModality } from '@/domain/types';
+import type { ISODate } from '@/domain/types';
 
 interface UiState {
   todayDate: ISODate;
-  plannerMonday?: ISODate;
-  plannerView: 'week' | 'progress';
-  libraryModality: LibraryModality | 'all';
-  libraryLength: 0 | 20 | 30 | 45 | 60;
+  /** The week shown on the Week tab; undefined is this week. */
+  weekMonday?: ISODate;
+  logView: 'sessions' | 'charts';
   setTodayDate(date: ISODate): void;
-  setPlannerMonday(monday: ISODate | undefined): void;
-  setPlannerView(view: 'week' | 'progress'): void;
-  setLibraryModality(modality: LibraryModality | 'all'): void;
-  setLibraryLength(length: 0 | 20 | 30 | 45 | 60): void;
+  setWeekMonday(monday: ISODate | undefined): void;
+  setLogView(view: 'sessions' | 'charts'): void;
 }
 
 export const useUi = create<UiState>()((set) => ({
   todayDate: todayISO(),
-  plannerMonday: undefined,
-  plannerView: 'week',
-  libraryModality: 'all',
-  libraryLength: 0,
+  weekMonday: undefined,
+  logView: 'sessions',
   setTodayDate: (todayDate) => set({ todayDate }),
-  setPlannerMonday: (plannerMonday) => set({ plannerMonday }),
-  setPlannerView: (plannerView) => set({ plannerView }),
-  setLibraryModality: (libraryModality) => set({ libraryModality }),
-  setLibraryLength: (libraryLength) => set({ libraryLength }),
+  setWeekMonday: (weekMonday) => set({ weekMonday }),
+  setLogView: (logView) => set({ logView }),
 }));

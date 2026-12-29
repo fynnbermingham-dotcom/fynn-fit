@@ -19,6 +19,6 @@ createRoot(root).render(
 
 registerServiceWorker({
   onUpdateReady(apply) {
-    toast('A new version of Fynn Fit is ready.', { action: { label: 'Update', run: apply }, duration: 20000 });
+    toast('A new version of Hoes! is ready.', { action: { label: 'Update', run: apply }, duration: 20000 });
   },
 });

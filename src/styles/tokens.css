@@ -1,178 +1,240 @@
 /*
- * Design tokens. Light values are the default; dark values apply when the
- * system is dark (unless the user forced light) or when the user forced dark.
- * The two dark blocks at the bottom must stay identical.
+ * Design tokens: a wooden boathouse, and the water outside.
+ *
+ * Two scopes share the same names. The wall (the default) is dark wood with
+ * cream lettering. Paper (boards, cards, lists, dialogs) is cream with dark
+ * brown lettering, and turns to dark wood at night. A component only uses the
+ * names, so it reads well in both places.
+ *
+ * Night applies when the system is dark (unless the user forced light) or when
+ * the user forced dark. The two night blocks must stay identical.
  */
+@font-face {
+  font-family: 'Shrikhand';
+  src: url('/fonts/shrikhand.woff2') format('woff2');
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Archivo';
+  font-weight: 100 900;
+  src: url('/fonts/archivo-ext.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF;
+}
+
+@font-face {
+  font-family: 'Archivo';
+  font-weight: 100 900;
+  src: url('/fonts/archivo.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2212;
+}
+
 :root {
   color-scheme: light;
 
-  /* Surfaces */
-  --bg: #f2f2f7;
-  --surface: #ffffff;
-  --surface-2: #f2f2f7;
-  --fill: rgba(118, 118, 128, 0.12);
-  --fill-strong: rgba(118, 118, 128, 0.2);
-  --separator: rgba(60, 60, 67, 0.17);
-  --bar: rgba(249, 249, 251, 0.86);
-  --backdrop: rgba(0, 0, 0, 0.38);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.16);
+  /* The wall */
+  --wall: #7d2f1c;
+  --wall-solid: #6b2716;
+  --wall-line: #561c0f;
+  --wall-dark: #2c120b;
+  --wall-text-2: #e6c7ab;
+  --beam: #e0a45c;
+  --beam-edge: #a86a2c;
+  --planks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='392' height='184'%3E%3Cpath stroke='%23000' stroke-opacity='.32' stroke-width='3' d='M0 1.5h392'/%3E%3Cpath stroke='%23000' stroke-opacity='.15' stroke-width='1.5' d='M0 16h90M230 32h120'/%3E%3Cpath fill='%23fff' fill-opacity='0.035' d='M0 46h392v46H0z'/%3E%3Cpath stroke='%23000' stroke-opacity='.32' stroke-width='3' d='M0 47.5h392'/%3E%3Cpath stroke='%23000' stroke-opacity='.15' stroke-width='1.5' d='M61 62h107M183 78h129'/%3E%3Cpath fill='%23000' fill-opacity='0.05' d='M0 92h392v46H0z'/%3E%3Cpath stroke='%23000' stroke-opacity='.32' stroke-width='3' d='M0 93.5h392'/%3E%3Cpath stroke='%23000' stroke-opacity='.15' stroke-width='1.5' d='M122 108h124M136 124h138'/%3E%3Cpath fill='%23fff' fill-opacity='0.015' d='M0 138h392v46H0z'/%3E%3Cpath stroke='%23000' stroke-opacity='.32' stroke-width='3' d='M0 139.5h392'/%3E%3Cpath stroke='%23000' stroke-opacity='.15' stroke-width='1.5' d='M183 154h141M209 170h147'/%3E%3C/svg%3E");
+  --bg: var(--wall);
+  --bar: var(--wall-solid);
+  --backdrop: rgba(20, 6, 2, 0.6);
+  --on-wall-2: #f3d9b8;
 
-  /* Text */
-  --text: #0b0b0f;
-  --text-2: #5c5c63;
-  --text-3: #8a8a8f;
+  --surface: rgba(40, 13, 6, 0.5);
+  --surface-2: rgba(40, 13, 6, 0.65);
+  --fill: rgba(40, 13, 6, 0.38);
+  --fill-strong: rgba(255, 243, 216, 0.3);
+  --separator: rgba(255, 243, 216, 0.2);
+  --text: #fff3d8;
+  --text-2: #f3d9b8;
+  --text-3: #e2c09b;
+  --tint: #f4b81f;
+  --tint-text: #ffd05a;
+  --tint-soft: rgba(244, 184, 31, 0.18);
+  --danger-text: #ffb3a3;
+  --danger-soft: rgba(255, 120, 95, 0.2);
+  --good: #9be0a6;
+  --warning: #f4b81f;
+  --critical: #ff8d76;
+  --erg: #f4b81f;
+  --cal: #8fd0ea;
+  --home: #7dbf92;
+  --club: #ff8d76;
+  --run: #c9b7ea;
+  --other: #d3b592;
+  --series: #8cc4f2;
+  --chart-grid: #6b2614;
+  --chart-axis: #a5694a;
+  --chart-ink: #f3d9b8;
 
-  /* Accent */
-  --tint: #6a4ce2;
-  --tint-text: #5a3dd0;
-  --tint-soft: rgba(106, 76, 226, 0.12);
-  --tint-fill: #6a4ce2;
-  --on-tint: #ffffff;
-  --danger-text: #c5221f;
-  --danger-soft: rgba(220, 60, 61, 0.1);
+  /* Buttons */
+  --tint-fill: #f4b81f;
+  --tint-edge: #a97406;
+  --on-tint: #3b160b;
 
-  /* Status (reserved: never used as a series colour) */
-  --good: #0aac23;
-  --warning: #fbb315;
-  --serious: #f18a59;
-  --critical: #dc3c3d;
+  /* Paint that looks the same day and night */
+  --cream: #fff3d8;
+  --paper: #fff3d8;
+  --ink: #3b160b;
+  --mustard: #f4b81f;
+  --mustard-edge: #a97406;
+  --red: #d9381f;
+  --sky: #8fd0ea;
+  --navy: #173f63;
+  --shaft: #e9c792;
 
-  /* Macro series, in fixed order */
-  --protein: #257de0;
-  --carbs: #f47230;
-  --fat: #00b894;
-  --series: #6a4ce2;
-  --neutral-mark: #9a9aa1;
+  /* The water */
+  --water: #1769b0;
+  --wave: #2c80c8;
+  --water-dark: #0b2f52;
+  --on-water-2: #d7e9f8;
 
-  /* Modalities (Fynn Fit) reuse the suite's series palette */
-  --erg: #257de0;
-  --cal: #f47230;
-  --home: #00b894;
-  --club: #6a4ce2;
-  --run: #e0457b;
-  --other: #8a8a8f;
-  --slot: #0aac23;
-
-  /* Chart ink */
-  --chart-grid: #e7e7e7;
-  --chart-axis: #c2c2c2;
-  --chart-ink: #666666;
-
-  /* Shape & motion */
-  --radius-card: 20px;
-  --radius-control: 14px;
-  --radius-small: 10px;
+  /* Shape & motion: planks and painted boards, so small radii */
+  --shadow-card: none;
+  --shadow-float: 0 8px 0 rgba(0, 0, 0, 0.22);
+  --radius-card: 8px;
+  --radius-control: 8px;
+  --radius-small: 6px;
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Layout */
-  --tabbar-height: 54px;
-  --navbar-height: 44px;
+  --tabbar-height: 58px;
+  --navbar-height: 48px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --gutter: 16px;
 
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif;
-  --font-rounded: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Roboto,
-    Arial, sans-serif;
+  --font: 'Archivo', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --font-lettering: 'Shrikhand', 'Archivo', Georgia, serif;
+}
+
+:is(.card, .group, .banner, .board, .alert, .action-sheet__group, .action-sheet__btn--cancel, .pace-plate, .chart__tooltip) {
+  --surface: #fff3d8;
+  --surface-2: #f3e2bb;
+  --fill: rgba(59, 22, 11, 0.09);
+  --fill-strong: rgba(59, 22, 11, 0.24);
+  --separator: rgba(107, 74, 43, 0.28);
+  --text: #3b160b;
+  --text-2: #6b4a2b;
+  --text-3: #7d5c3b;
+  --tint: #a92d16;
+  --tint-text: #a02812;
+  --tint-soft: rgba(217, 56, 31, 0.13);
+  --danger-text: #a02812;
+  --danger-soft: rgba(217, 56, 31, 0.13);
+  --good: #1e7d3a;
+  --warning: #9a6000;
+  --critical: #c9301a;
+  --erg: #b87d00;
+  --cal: #2f83aa;
+  --home: #3f7d55;
+  --club: #c9301a;
+  --run: #173f63;
+  --other: #8a7258;
+  --series: #1769b0;
+  --chart-grid: #eadab4;
+  --chart-axis: #c9b080;
+  --chart-ink: #6b4a2b;
+  color: var(--text);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #000000;
-    --surface: #1c1c1e;
-    --surface-2: #2c2c2e;
-    --fill: rgba(118, 118, 128, 0.24);
-    --fill-strong: rgba(118, 118, 128, 0.36);
-    --separator: rgba(110, 110, 118, 0.42);
-    --bar: rgba(22, 22, 24, 0.84);
-    --backdrop: rgba(0, 0, 0, 0.6);
-    --shadow-card: none;
-    --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.5);
-    --text: #ffffff;
-    --text-2: #a6a6ad;
-    --text-3: #77777e;
-    --tint: #9887ef;
-    --tint-text: #ab9df6;
-    --tint-soft: rgba(152, 135, 239, 0.2);
-    --danger-text: #ff6f66;
-    --danger-soft: rgba(220, 60, 61, 0.2);
-    --protein: #338ced;
-    --carbs: #e76624;
-    --fat: #00a888;
-    --erg: #338ced;
-    --cal: #e76624;
-    --home: #00a888;
-    --club: #9887ef;
-    --run: #f0608f;
-  --other: #8e8e94;
-    --slot: #30d158;
-    --series: #9887ef;
-    --neutral-mark: #6f6f76;
-    --chart-grid: #303030;
-    --chart-axis: #474747;
-    --chart-ink: #9c9c9c;
+    --wall: #461a10;
+    --wall-solid: #3b150c;
+    --wall-line: #260c06;
+    --wall-dark: #1f0a05;
+    --beam: #a06c37;
+    --beam-edge: #6b4119;
+  }
+
+  :root:not([data-theme='light']) :is(.card, .group, .banner, .board, .alert, .action-sheet__group, .action-sheet__btn--cancel, .pace-plate, .chart__tooltip) {
+    --surface: #40190d;
+    --surface-2: #542516;
+    --fill: rgba(255, 243, 216, 0.11);
+    --fill-strong: rgba(255, 243, 216, 0.26);
+    --separator: rgba(255, 243, 216, 0.17);
+    --text: #fff3d8;
+    --text-2: #dfc3a2;
+    --text-3: #c0a07d;
+    --tint: #f4b81f;
+    --tint-text: #f7c544;
+    --tint-soft: rgba(244, 184, 31, 0.16);
+    --danger-text: #ff9a86;
+    --danger-soft: rgba(255, 120, 95, 0.18);
+    --good: #7ed08c;
+    --warning: #f4b81f;
+    --critical: #f26a50;
+    --erg: #f4b81f;
+    --cal: #8fd0ea;
+    --home: #7dbf92;
+    --club: #ee6a4f;
+    --run: #b9a3e0;
+    --other: #b39a80;
+    --series: #6db0ea;
+    --chart-grid: #5a2c1b;
+    --chart-axis: #81503a;
+    --chart-ink: #d3b592;
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #000000;
-  --surface: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --fill: rgba(118, 118, 128, 0.24);
-  --fill-strong: rgba(118, 118, 128, 0.36);
-  --separator: rgba(110, 110, 118, 0.42);
-  --bar: rgba(22, 22, 24, 0.84);
-  --backdrop: rgba(0, 0, 0, 0.6);
-  --shadow-card: none;
-  --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.5);
-  --text: #ffffff;
-  --text-2: #a6a6ad;
-  --text-3: #77777e;
-  --tint: #9887ef;
-  --tint-text: #ab9df6;
-  --tint-soft: rgba(152, 135, 239, 0.2);
-  --danger-text: #ff6f66;
-  --danger-soft: rgba(220, 60, 61, 0.2);
-  --protein: #338ced;
-  --carbs: #e76624;
-  --fat: #00a888;
-  --erg: #338ced;
-  --cal: #e76624;
-  --home: #00a888;
-  --club: #9887ef;
-  --run: #f0608f;
-  --other: #8e8e94;
-  --slot: #30d158;
-  --series: #9887ef;
-  --neutral-mark: #6f6f76;
-  --chart-grid: #303030;
-  --chart-axis: #474747;
-  --chart-ink: #9c9c9c;
+  --wall: #461a10;
+  --wall-solid: #3b150c;
+  --wall-line: #260c06;
+  --wall-dark: #1f0a05;
+  --beam: #a06c37;
+  --beam-edge: #6b4119;
+}
+
+:root[data-theme='dark'] :is(.card, .group, .banner, .board, .alert, .action-sheet__group, .action-sheet__btn--cancel, .pace-plate, .chart__tooltip) {
+  --surface: #40190d;
+  --surface-2: #542516;
+  --fill: rgba(255, 243, 216, 0.11);
+  --fill-strong: rgba(255, 243, 216, 0.26);
+  --separator: rgba(255, 243, 216, 0.17);
+  --text: #fff3d8;
+  --text-2: #dfc3a2;
+  --text-3: #c0a07d;
+  --tint: #f4b81f;
+  --tint-text: #f7c544;
+  --tint-soft: rgba(244, 184, 31, 0.16);
+  --danger-text: #ff9a86;
+  --danger-soft: rgba(255, 120, 95, 0.18);
+  --good: #7ed08c;
+  --warning: #f4b81f;
+  --critical: #f26a50;
+  --erg: #f4b81f;
+  --cal: #8fd0ea;
+  --home: #7dbf92;
+  --club: #ee6a4f;
+  --run: #b9a3e0;
+  --other: #b39a80;
+  --series: #6db0ea;
+  --chart-grid: #5a2c1b;
+  --chart-axis: #81503a;
+  --chart-ink: #d3b592;
 }
 
 @media (prefers-contrast: more) {
-  :root {
-    --text-2: #3c3c43;
-    --text-3: #5c5c63;
-    --separator: rgba(60, 60, 67, 0.5);
-  }
-  :root[data-theme='dark'] {
-    --text-2: #d0d0d6;
-    --text-3: #a6a6ad;
-    --separator: rgba(160, 160, 168, 0.7);
-  }
-}
-
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --text-2: #d0d0d6;
-    --text-3: #a6a6ad;
-    --separator: rgba(160, 160, 168, 0.7);
+  :root,
+  :root :is(.card, .group, .banner, .board, .alert, .action-sheet__group, .action-sheet__btn--cancel, .pace-plate, .chart__tooltip) {
+    --text-2: var(--text);
+    --text-3: var(--text);
+    --on-wall-2: var(--cream);
   }
 }

@@ -6,9 +6,8 @@ import { useMemo, useState } from 'react';
 import { intensityFromFeel } from '@/domain/calories';
 import { atTime, dateOfMs, formatHHMM, isISODate, minutesOfDay, todayISO } from '@/domain/dates';
 import { formatSplit, splitFromTime, twoKSplitFromTest, wattsFromSplit, zonePace, formatPaceRange } from '@/domain/paces';
-import type { ExerciseResult, Feel, ISODate, Modality, TestKind, WorkoutTemplate } from '@/domain/types';
+import type { Feel, ISODate, Modality, TestKind, WorkoutTemplate } from '@/domain/types';
 import { plannedDistance } from '@/domain/workout';
-import { reachedTop } from '@/domain/exercises';
 import { formatRunPace, runPaceSecPerKm } from '@/domain/stats';
 import { haptic } from '@/services/haptics';
 import type { PlayerResult } from '@/state/player';
@@ -22,7 +21,17 @@ import { MODALITY_SHORT } from '@/ui/format';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/overlay';
 
-const MODALITY_OPTIONS = (['erg', 'calisthenics', 'home', 'run', 'club', 'other'] as const).map((value) => ({ value, label: MODALITY_SHORT[value] }));
+/** The name of a workout logged without one. */
+const DEFAULT_TITLE: Record<Modality, string> = {
+  erg: 'Erg',
+  calisthenics: 'Strength',
+  home: 'Home workout',
+  club: 'Club rowing',
+  run: 'Run',
+  other: 'Workout',
+};
+
+const MODALITY_OPTIONS = (['erg', 'calisthenics', 'club', 'other'] as const).map((value) => ({ value, label: MODALITY_SHORT[value] }));
 
 export interface LogSheetProps {
   template?: WorkoutTemplate;
@@ -30,8 +39,6 @@ export interface LogSheetProps {
   result?: PlayerResult;
   date?: ISODate;
   sessionId?: string;
-  /** Open as "Log a run". */
-  run?: boolean;
 }
 
 function testKindOf(template: WorkoutTemplate | undefined): TestKind | undefined {
@@ -39,7 +46,7 @@ function testKindOf(template: WorkoutTemplate | undefined): TestKind | undefined
   return template.id.endsWith('30min') ? '30min' : '2k';
 }
 
-export function LogSheet({ template: givenTemplate, scheduledId, result, date: givenDate, sessionId, run: asRun }: LogSheetProps) {
+export function LogSheet({ template: givenTemplate, scheduledId, result, date: givenDate, sessionId }: LogSheetProps) {
   const existing = useApp((state) => (sessionId ? state.sessions.find((item) => item.id === sessionId) : undefined));
   const scheduled = useApp((state) => (scheduledId ? state.scheduled.find((item) => item.id === scheduledId) : undefined));
   const nowMs = useApp((state) => state.nowMs);
@@ -61,8 +68,8 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [title, setTitle] = useState(existing?.title ?? template?.title ?? (asRun ? 'Run' : ''));
-  const [modality, setModality] = useState<Modality>(existing?.modality ?? template?.modality ?? (asRun ? 'run' : 'erg'));
+  const [title, setTitle] = useState(existing?.title ?? template?.title ?? '');
+  const [modality, setModality] = useState<Modality>(existing?.modality ?? template?.modality ?? 'erg');
   const [date, setDate] = useState<ISODate>(existing?.date ?? dateOfMs(initial.startMs));
   const [time, setTime] = useState(formatHHMM(minutesOfDay(initial.startMs)));
   const [duration, setDuration] = useState<number | undefined>(initial.durationMin);
@@ -73,7 +80,6 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
   const [meters, setMeters] = useState<number | undefined>(existing?.erg?.meters ?? (planned > 0 ? planned : undefined));
   const [ergTime, setErgTime] = useState<number | undefined>(existing?.erg?.timeSec);
   const [rate, setRate] = useState<number | undefined>(existing?.erg?.rate);
-  const [exercises, setExercises] = useState<ExerciseResult[]>(existing?.exercises ?? result?.exercises ?? []);
   const testKind = existing?.test?.kind ?? testKindOf(template);
   const [testTime, setTestTime] = useState<number | undefined>(existing?.test?.timeSec ?? (testKind === '30min' ? 1800 : undefined));
   const [testMeters, setTestMeters] = useState<number | undefined>(existing?.test?.meters ?? (testKind === '2k' ? 2000 : undefined));
@@ -110,9 +116,6 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
         }
       : undefined;
     const run = isRun && (runMeters || runTime) ? { meters: runMeters, timeSec: runTime } : undefined;
-    const cleanExercises = exercises
-      .map((item) => ({ ...item, rounds: item.rounds.filter((value) => Number.isFinite(value)) }))
-      .filter((item) => item.rounds.length > 0);
     const test = testKind && testTime && testMeters ? { kind: testKind, timeSec: testTime, meters: Math.round(testMeters) } : undefined;
     setBusy(true);
     try {
@@ -131,14 +134,13 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
           notes: notes.trim() || undefined,
           erg,
           run,
-          exercises: cleanExercises.length ? cleanExercises : undefined,
         });
         toast('Changes saved.', { tone: 'success' });
         navigate.back();
         return;
       }
       const outcome = await logSession({
-        title: title.trim() || template?.title || (isRun ? 'Run' : 'Workout'),
+        title: title.trim() || template?.title || DEFAULT_TITLE[modality],
         date: dateOfMs(startedAtMs),
         startedAtMs,
         durationMin,
@@ -153,15 +155,13 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
         planRole: template?.plan?.role,
         erg,
         run,
-        exercises: cleanExercises.length ? cleanExercises : undefined,
         test,
         source: result ? 'timer' : 'manual',
       });
       haptic('success');
-      const parts = [isRun && runPace ? `Run logged: ${formatRunPace(runPace)}, about ${outcome.session.kcal} kcal.` : `Logged. About ${outcome.session.kcal} kcal.`];
-      if (outcome.levelUps.length) parts.push(`Level up next time: ${outcome.levelUps.map((item) => item.name).join(', ')}.`);
+      const parts = [`Logged. About ${outcome.session.kcal} kcal.`];
       if (outcome.test) parts.push(`New 2k pace ${formatSplit(outcome.test.twoKSplitSec)} /500 m: every pace is updated.`);
-      toast(parts.join(' '), { tone: 'success', duration: outcome.levelUps.length || outcome.test ? 6000 : 3000 });
+      toast(parts.join(' '), { tone: 'success', duration: outcome.test ? 6000 : 3000 });
       navigate.back();
     } finally {
       setBusy(false);
@@ -170,21 +170,20 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
 
   return (
     <Sheet
-      title={existing ? (isRun ? 'Edit run' : 'Edit workout') : isRun ? 'Log a run' : 'Log workout'}
+      title={existing ? 'Edit workout' : 'Log workout'}
       full
       footer={
-        <button type="button" className="btn btn--primary" onClick={() => void save()} disabled={busy || (freeForm && !title.trim() && !template)}>
+        <button type="button" className="btn btn--primary" onClick={() => void save()} disabled={busy}>
           <Icon name="check" size={18} strokeWidth={2.6} />
-          {existing ? 'Save changes' : isRun ? 'Save run' : 'Save workout'}
+          {existing ? 'Save changes' : 'Save workout'}
         </button>
       }
     >
       <div className="stack">
         {result ? (
           <section className="card flex items-center gap-3">
-            <Icon name="trophy" size={30} className="text-tint" />
             <div>
-              <div className="text-[17px] font-semibold">Well done!</div>
+              <div className="card__title">Back at the boathouse</div>
               <div className="text-[13px] text-ink-2">
                 {template?.title} · {Math.max(1, Math.round(result.activeSec / 60))} min · {result.completedSteps} of {result.totalSteps} steps
               </div>
@@ -199,7 +198,7 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
                 id="log-title"
                 className="field-input"
                 value={title}
-                placeholder="Easy erg, run, yoga…"
+                placeholder={DEFAULT_TITLE[modality]}
                 onChange={(event) => setTitle(event.target.value)}
                 autoComplete="off"
               />
@@ -216,7 +215,7 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
           )}
           {freeForm ? (
             <div className="px-4 py-3">
-              <Segmented label="Type" value={modality} options={MODALITY_OPTIONS} onChange={(value) => setModality(value)} />
+              <Segmented label="Type" value={modality} options={MODALITY_OPTIONS.some((option) => option.value === existing?.modality) || !existing ? MODALITY_OPTIONS : [...MODALITY_OPTIONS.slice(0, 3), { value: existing.modality, label: MODALITY_SHORT[existing.modality] }]} onChange={(value) => setModality(value)} />
             </div>
           ) : null}
           <FieldRow label="Date" htmlFor="log-date">
@@ -288,51 +287,6 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
             <FieldRow label="Stroke rate" unit="spm">
               <NumberField value={rate} onChange={setRate} label="Average stroke rate" integer />
             </FieldRow>
-          </Group>
-        ) : null}
-
-        {exercises.length ? (
-          <Group title="Strength" footer="Reps (or seconds) per round. Every round at the top of the range moves you to the next variation.">
-            {exercises.map((exercise, exerciseIndex) => {
-              const top = reachedTop(exercise.rounds, { reps: exercise.target.endsWith('s') ? undefined : exercise.target, holdSec: exercise.target.endsWith('s') ? Number.parseInt(exercise.target, 10) : undefined });
-              return (
-                <div key={exercise.exerciseId} className="row flex-wrap">
-                  <span className="row__main">
-                    <span className="row__label">{exercise.name}</span>
-                    <span className="row__sub" style={{ display: 'block' }}>
-                      Target {exercise.target}
-                      {top ? ' · top of the range ✓' : ''}
-                    </span>
-                  </span>
-                  <span className="flex gap-1.5">
-                    {exercise.rounds.map((value, roundIndex) => (
-                      <NumberField
-                        key={roundIndex}
-                        className="input !w-[52px] !min-h-[38px] !px-1 text-center"
-                        value={value}
-                        integer
-                        label={`${exercise.name}, round ${roundIndex + 1}`}
-                        onChange={(next) =>
-                          setExercises((current) =>
-                            current.map((item, index) => {
-                              if (index !== exerciseIndex) return item;
-                              const rounds = [...item.rounds];
-                              rounds[roundIndex] = next ?? 0;
-                              const isHold = item.target.endsWith('s');
-                              return {
-                                ...item,
-                                rounds,
-                                topOfRange: reachedTop(rounds, { reps: isHold ? undefined : item.target, holdSec: isHold ? Number.parseInt(item.target, 10) : undefined }),
-                              };
-                            }),
-                          )
-                        }
-                      />
-                    ))}
-                  </span>
-                </div>
-              );
-            })}
           </Group>
         ) : null}
 

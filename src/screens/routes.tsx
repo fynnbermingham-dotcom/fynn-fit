@@ -1,24 +1,21 @@
 import type { Overlay } from '@/state/router';
-import { LibraryWorkoutPage } from './library/WorkoutPage';
-import { BuilderPage } from './library/BuilderPage';
+import { WorkoutPage } from './workout/WorkoutPage';
 import { PlayerPage } from './player/PlayerPage';
-import { HistoryPage, SessionPage } from './planner/HistoryPages';
+import { SessionPage } from './log/LogScreen';
+import { SettingsPage } from './settings/SettingsPage';
 import { TestsPage } from './settings/TestsPage';
 import {
   AboutPage,
   AthletePage,
   CalendarSettingsPage,
   DataPage,
-  EquipmentPage,
   InstallPage,
-  KeywordsPage,
   PlanSettingsPage,
-  StrengthPage,
   TimesPage,
 } from './settings/SettingsPages';
 import { ScheduleSheet } from './sheets/ScheduleSheet';
 import { LogSheet } from './sheets/LogSheet';
-import { AddTestSheet, CheckInSheet, EventSheet, PlanWeekSheet, ScheduledSheet, StartSheet, WelcomeSheet } from './sheets/Sheets';
+import { AddTestSheet, PlanWeekSheet, ScheduledSheet, WelcomeSheet } from './sheets/Sheets';
 
 /** Maps an overlay route to its screen. */
 export function RouteView({ overlay }: { overlay: Overlay }) {
@@ -28,15 +25,9 @@ export function RouteView({ overlay }: { overlay: Overlay }) {
       case 'schedule':
         return <ScheduleSheet template={route.template} startMs={route.startMs} scheduledId={route.scheduledId} recommendation={route.recommendation} />;
       case 'log':
-        return <LogSheet template={route.template} scheduledId={route.scheduledId} result={route.result} date={route.date} sessionId={route.sessionId} run={route.run} />;
-      case 'checkIn':
-        return <CheckInSheet date={route.date} title={route.title} durationMin={route.durationMin} startMs={route.startMs} modality={route.modality} />;
-      case 'event':
-        return <EventSheet eventId={route.eventId} />;
+        return <LogSheet template={route.template} scheduledId={route.scheduledId} result={route.result} date={route.date} sessionId={route.sessionId} />;
       case 'scheduled':
         return <ScheduledSheet scheduledId={route.scheduledId} />;
-      case 'start':
-        return <StartSheet />;
       case 'welcome':
         return <WelcomeSheet />;
       case 'addTest':
@@ -48,15 +39,13 @@ export function RouteView({ overlay }: { overlay: Overlay }) {
   const route = overlay.route;
   switch (route.name) {
     case 'workout':
-      return <LibraryWorkoutPage template={route.template} date={route.date} scheduledId={route.scheduledId} />;
-    case 'builder':
-      return <BuilderPage template={route.template} />;
+      return <WorkoutPage template={route.template} date={route.date} scheduledId={route.scheduledId} />;
     case 'player':
       return <PlayerPage template={route.template} scheduledId={route.scheduledId} />;
-    case 'history':
-      return <HistoryPage />;
     case 'session':
       return <SessionPage sessionId={route.sessionId} />;
+    case 'settings':
+      return <SettingsPage />;
     case 'tests':
       return <TestsPage />;
     case 'calendarSettings':
@@ -65,14 +54,8 @@ export function RouteView({ overlay }: { overlay: Overlay }) {
       return <TimesPage />;
     case 'planSettings':
       return <PlanSettingsPage />;
-    case 'equipment':
-      return <EquipmentPage />;
     case 'athlete':
       return <AthletePage />;
-    case 'strength':
-      return <StrengthPage />;
-    case 'keywords':
-      return <KeywordsPage />;
     case 'data':
       return <DataPage />;
     case 'install':

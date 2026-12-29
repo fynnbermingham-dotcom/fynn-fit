@@ -1,0 +1,387 @@
+/* Out on the water: the course, the boat and the timer during a workout. */
+.course {
+  background: var(--water);
+  color: var(--cream);
+  overflow: hidden;
+  animation: none;
+}
+
+.course.page--closing {
+  animation: page-out 0.28s var(--ease-sheet) both;
+}
+
+.course :focus-visible {
+  outline-color: var(--cream);
+}
+
+/* --- Water -------------------------------------------------------------------- */
+.water {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Both layers are one tile taller than the screen and move down by exactly one
+   tile, so the loop has no seam. The boat rows up the screen. */
+.water__waves,
+.water__buoys {
+  position: absolute;
+  top: -240px;
+  bottom: 0;
+  animation: water-flow var(--flow, 9s) linear infinite;
+  will-change: transform;
+}
+
+.water__waves {
+  left: 0;
+  right: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cg fill='none' stroke='%232c80c8' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 18q9-6 18 0t18 0'/%3E%3Cpath d='M92 40q9-6 18 0t18 0'/%3E%3Cpath d='M178 14q9-6 18 0t18 0'/%3E%3Cpath d='M44 72q9-6 18 0t18 0'/%3E%3Cpath d='M136 88q9-6 18 0t18 0'/%3E%3Cpath d='M200 66q9-6 18 0t18 0'/%3E%3Cpath d='M8 118q9-6 18 0t18 0'/%3E%3Cpath d='M84 136q9-6 18 0t18 0'/%3E%3Cpath d='M170 124q9-6 18 0t18 0'/%3E%3Cpath d='M38 170q9-6 18 0t18 0'/%3E%3Cpath d='M120 184q9-6 18 0t18 0'/%3E%3Cpath d='M198 172q9-6 18 0t18 0'/%3E%3Cpath d='M14 214q9-6 18 0t18 0'/%3E%3Cpath d='M98 222q9-6 18 0t18 0'/%3E%3Cpath d='M176 216q9-6 18 0t18 0'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.water__buoys {
+  width: 20px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='40'%3E%3Cpath d='M10 0v40' stroke='%230f4f88' stroke-width='2'/%3E%3Ccircle cx='10' cy='20' r='7' fill='%23fff3d8'/%3E%3Ccircle cx='8' cy='18' r='2' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E");
+}
+
+.water--hard .water__buoys {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='40'%3E%3Cpath d='M10 0v40' stroke='%230f4f88' stroke-width='2'/%3E%3Ccircle cx='10' cy='20' r='7' fill='%23e8402a'/%3E%3Ccircle cx='8' cy='18' r='2' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E");
+}
+
+.water__buoys--left {
+  left: 0;
+}
+
+.water__buoys--right {
+  right: 0;
+}
+
+.water.is-paused > * {
+  animation-play-state: paused;
+}
+
+@keyframes water-flow {
+  to {
+    transform: translate3d(0, 240px, 0);
+  }
+}
+
+/* --- The boat -------------------------------------------------------------------- */
+.scull {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.scull__oar {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transform: rotate(8deg);
+}
+
+.scull--rowing .scull__oar {
+  animation: scull-oar var(--stroke, 3s) infinite;
+}
+
+.scull--rowing .scull__rower {
+  animation: scull-rower var(--stroke, 3s) infinite;
+}
+
+.scull.is-paused * {
+  animation-play-state: paused;
+}
+
+/* A third of the stroke is the pull, the rest rolls back with a feathered blade. */
+@keyframes scull-oar {
+  0% {
+    transform: rotate(-34deg);
+    animation-timing-function: cubic-bezier(0.4, 0.1, 0.5, 1);
+  }
+  36% {
+    transform: rotate(32deg);
+    animation-timing-function: linear;
+  }
+  42% {
+    transform: rotate(32deg) scaleY(0.4);
+    animation-timing-function: ease-in-out;
+  }
+  94% {
+    transform: rotate(-34deg) scaleY(0.4);
+  }
+  100% {
+    transform: rotate(-34deg);
+  }
+}
+
+@keyframes scull-rower {
+  0% {
+    transform: translateY(9px);
+  }
+  36% {
+    transform: translateY(-9px);
+  }
+  94%,
+  100% {
+    transform: translateY(9px);
+  }
+}
+
+/* --- The timer --------------------------------------------------------------------- */
+.course__inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  height: 100%;
+  margin: 0 auto;
+  padding: calc(var(--safe-top) + 12px) 34px calc(var(--safe-bottom) + 18px);
+}
+
+.course__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.course__title {
+  font-size: 18px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.course__sub {
+  color: var(--on-water-2);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.course__end {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--water-dark);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.course-bar {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  margin-top: 14px;
+}
+
+.course-bar__piece {
+  flex: 1 1 0;
+  min-width: 1px;
+  border-radius: 2px;
+  background: var(--sky);
+}
+
+.course-bar__piece--hard {
+  background: #e8402a;
+}
+
+.course-bar__piece--rest {
+  background: var(--water-dark);
+}
+
+.course-bar__piece--still {
+  background: var(--mustard);
+}
+
+.course-bar__boat {
+  position: absolute;
+  top: -5px;
+  width: 8px;
+  height: 22px;
+  margin-left: -4px;
+  border-radius: 4px;
+  background: var(--cream);
+  box-shadow: 0 0 0 2px var(--water-dark);
+}
+
+.course__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  padding-top: clamp(10px, 3vh, 26px);
+  text-align: center;
+}
+
+.course__step {
+  font-family: var(--font-lettering);
+  font-size: clamp(27px, 8vw, 34px);
+  line-height: 1.1;
+  font-weight: 400;
+}
+
+.course__round {
+  margin-top: 5px;
+  color: var(--on-water-2);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.course__time {
+  margin-top: clamp(6px, 2vh, 18px);
+  font-size: clamp(84px, 28vw, 124px);
+}
+
+.course__amount {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: clamp(6px, 2vh, 18px);
+  font-family: var(--font-lettering);
+  font-size: clamp(60px, 20vw, 92px);
+  line-height: 1;
+}
+
+.course__amount span {
+  margin-top: 8px;
+  font-family: var(--font);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.course__target {
+  margin-top: 8px;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.course__target span {
+  display: block;
+  color: var(--on-water-2);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.course__cue {
+  max-width: 300px;
+  margin-top: 8px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.course__boat {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  padding: 14px 0;
+}
+
+.course__footer {
+  flex: none;
+}
+
+.course__next {
+  padding-bottom: 12px;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.course__controls {
+  display: grid;
+  grid-template-columns: 1fr 1.9fr 1fr;
+  gap: 10px;
+}
+
+.course__btn {
+  min-height: 66px;
+  border-radius: 10px;
+  background: var(--water-dark);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.course__btn:active {
+  transform: translateY(2px);
+}
+
+.course__btn:disabled {
+  color: #86a5c2;
+}
+
+.course__btn--main {
+  padding-bottom: 4px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-family: var(--font-lettering);
+  font-size: 26px;
+  font-weight: 400;
+  box-shadow: 0 5px 0 var(--mustard-edge);
+}
+
+.course__btn--main:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--mustard-edge);
+}
+
+/* --- The boathouse doors --------------------------------------------------------------- */
+.doors {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  perspective: 1100px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.doors__leaf {
+  flex: 1;
+  background-color: var(--wall);
+  background-image: var(--planks);
+  background-size: 392px 184px;
+  border: 10px solid var(--beam);
+  backface-visibility: hidden;
+}
+
+.doors__leaf--left {
+  transform-origin: 0 50%;
+  animation: door-left 1.15s 0.12s cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+
+.doors__leaf--right {
+  transform-origin: 100% 50%;
+  animation: door-right 1.15s 0.12s cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+
+@keyframes door-left {
+  to {
+    transform: rotateY(-100deg);
+    visibility: hidden;
+  }
+}
+
+@keyframes door-right {
+  to {
+    transform: rotateY(100deg);
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doors {
+    display: none;
+  }
+  .water > *,
+  .scull * {
+    animation: none !important;
+  }
+}

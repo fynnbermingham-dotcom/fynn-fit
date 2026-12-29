@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { classifyEvent, classifyEvents } from '@/domain/classify';
 import { addDays, atTime, daysBetween, formatDayLong, isoWeekNumber, startOfWeek, weekdayOf } from '@/domain/dates';
 import { defaultPreferences, normalizePreferences } from '@/domain/defaults';
-import { reachedTop, topOfRange } from '@/domain/exercises';
-import { LIBRARY_COUNT, libraryTemplates } from '@/domain/library';
+import { topOfRange } from '@/domain/exercises';
 import {
   formatClock,
   formatPaceRange,
@@ -13,12 +12,12 @@ import {
   wattsFromSplit,
   zonePace,
 } from '@/domain/paces';
-import { cycleWeekFor, planDay, qualitySession, seasonFor, strengthEasySession, type PlanInputs } from '@/domain/plan';
+import { currentTwoKSplit, cycleWeekFor, planDay, qualitySession, seasonFor, strengthEasySession, type PlanInputs } from '@/domain/plan';
 import { recommendDay, weekToSchedule, type RecommendInputs } from '@/domain/recommend';
 import { findFreeSlots, mergeIntervals, placeInSlot, subtractIntervals } from '@/domain/slots';
 import { homeStreak, summarizeWeek } from '@/domain/stats';
 import type { CalendarEvent, CompletedSession, TestResult } from '@/domain/types';
-import { flattenTimeline, templateToText } from '@/domain/workout';
+import { boardLines, flattenTimeline, mainPace, templateToText } from '@/domain/workout';
 import { demoEventsBetween } from '@/data/demoCalendar';
 
 const prefs = defaultPreferences('2026-12-16');
@@ -184,7 +183,6 @@ describe('recommendations', () => {
     ...inputs(),
     events,
     scheduled: [],
-    customWorkouts: [],
     nowMs: atTime('2026-12-16', '10:00'),
     ...overrides,
   });
@@ -203,11 +201,10 @@ describe('recommendations', () => {
     expect(day.alternatives.some((option) => option.template.plan?.role === 'short' && option.slot.part === 'morning')).toBe(true);
   });
 
-  it('only suggests easy extras on rest days and never hard work', () => {
+  it('leaves a rest day alone', () => {
     const day = recommendDay(rec(), '2026-12-23');
     expect(day.status).toBe('rest');
-    expect(day.suggestions.length).toBeGreaterThan(0);
-    expect(day.suggestions.every((pick) => pick.template.intensity === 'recovery' || pick.template.intensity === 'easy')).toBe(true);
+    expect(day.primary).toBeUndefined();
   });
 
   it('reports a day without time', () => {
@@ -233,14 +230,7 @@ describe('recommendations', () => {
   });
 });
 
-describe('library and workouts', () => {
-  it('has erg, calisthenics and home sessions plus the plan sessions', () => {
-    const all = libraryTemplates('2026-12-16', 1, {});
-    expect(all.length).toBe(LIBRARY_COUNT + 6);
-    for (const modality of ['erg', 'calisthenics', 'home'] as const) expect(all.some((template) => template.modality === modality)).toBe(true);
-    expect(new Set(all.map((template) => template.id)).size).toBe(all.length);
-  });
-
+describe('workouts', () => {
   it('unrolls rounds for the player and writes calendar text', () => {
     const timeline = flattenTimeline(qualitySession('winter', 1), 117.75);
     expect(timeline.filter((step) => step.label === 'Threshold')).toHaveLength(3);
@@ -250,11 +240,19 @@ describe('library and workouts', () => {
     expect(text).toContain('rate 22–24');
   });
 
-  it('detects the top of a rep range', () => {
+  it('knows the top of a rep range', () => {
     expect(topOfRange('15-20')).toBe(20);
-    expect(reachedTop([20, 20, 21], { reps: '15-20' })).toBe(true);
-    expect(reachedTop([20, 18, 20], { reps: '15-20' })).toBe(false);
-    expect(reachedTop([30, 30], { holdSec: 30 })).toBe(true);
+    expect(topOfRange(undefined)).toBe(0);
+  });
+
+  it('sums a session up in a few lines for the board', () => {
+    expect(boardLines(qualitySession('winter', 1))).toEqual([
+      { label: 'Warm-up', amount: '12 min' },
+      { label: '3 × 8 min threshold', amount: '2 min rest' },
+      { label: 'Cool-down', amount: '5 min' },
+    ]);
+    expect(boardLines(strengthEasySession('winter', 1, {})).map((line) => line.amount)).toEqual(['3 rounds', '2 rounds', '25 min']);
+    expect(mainPace(qualitySession('winter', 1), 117.75)).toBe('2:08 to 2:11');
   });
 });
 
@@ -275,5 +273,16 @@ describe('stats and preferences', () => {
     expect(fixed.windows.weekdayMorning.start).toBe('06:15');
     expect(fixed.calendar.reminderMin).toBeNull();
     expect(fixed.plan.cycleStart).toBe('2026-12-14');
+  });
+});
+
+describe('the current 2k', () => {
+  it('uses the result entered last when two are from the same day', () => {
+    const base = { date: '2026-12-29', kind: '2k' as const, meters: 2000 };
+    const start = { ...base, id: 'a', timeSec: 471, twoKSplitSec: 471 / 4 };
+    const first = { ...base, id: 'c', timeSec: 468, twoKSplitSec: 117, createdAt: '2026-12-29T07:00:00.000Z' };
+    const second = { ...base, id: 'b', timeSec: 464, twoKSplitSec: 116, createdAt: '2026-12-29T18:00:00.000Z' };
+    expect(currentTwoKSplit([start, first, second])).toBe(116);
+    expect(currentTwoKSplit([second, start, first])).toBe(116);
   });
 });
