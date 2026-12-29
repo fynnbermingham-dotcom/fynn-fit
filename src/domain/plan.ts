@@ -10,7 +10,8 @@
  *
  * `planDay` applies the plan's rules to one day and says what to do and why.
  */
-import { addDays, daysBetween, parseISODate, startOfWeek, weekdayOf } from './dates';
+import { changesSinceTest, findPattern, isHardFeel, paceShift, qualityChange, shortenWorkout, votesFor, type ChangeReason, type QualityChange } from './adapt';
+import { addDays, daysBetween, parseISODate, startOfWeek, weekdayName, weekdayOf } from './dates';
 import { DEFAULT_TWO_K_SPLIT } from './workout';
 import {
   buildTemplate,
@@ -31,6 +32,7 @@ import type {
   ISODate,
   Progression,
   Readiness,
+  ScheduledWorkout,
   Season,
   TestResult,
   UserFitnessPreferences,
@@ -82,6 +84,11 @@ export function latestTest(tests: readonly TestResult[]): TestResult | undefined
 export function currentTwoKSplit(tests: readonly TestResult[]): number {
   const split = latestTest(tests)?.twoKSplitSec;
   return split && split > 60 && split < 400 ? split : DEFAULT_TWO_K_SPLIT;
+}
+
+/** The 2k split the training paces come from: the last test, moved by what the rows since then showed. */
+export function trainingSplit(prefs: UserFitnessPreferences, tests: readonly TestResult[]): number {
+  return currentTwoKSplit(tests) + paceShift(prefs.adapt, latestTest(tests));
 }
 
 export function weeksSinceTest(tests: readonly TestResult[], date: ISODate): number | undefined {
@@ -339,6 +346,19 @@ export function walkSession(): WorkoutTemplate {
   });
 }
 
+/** Builds a plan session again from its id, for sessions logged before the plan was stored with them. */
+export function planSessionById(id: string, progression: Progression, split: number): WorkoutTemplate | undefined {
+  if (id === 'plan-readiness-easy') return readinessEasySession(split);
+  const match = /^plan-(quality|strength)-(winter|preseason|summer)-w([1-4])(-short)?$/.exec(id);
+  if (match) {
+    const season = match[2] as Season;
+    const week = Number(match[3]) as CycleWeek;
+    return match[1] === 'quality' ? qualitySession(season, week, split) : strengthEasySession(season, week, progression, split, Boolean(match[4]));
+  }
+  const short = /^plan-quality-short-(winter|preseason|summer)$/.exec(id);
+  return short ? shortQualitySession(short[1] as Season, split) : undefined;
+}
+
 // ---------------------------------------------------------------------------
 // Rules
 // ---------------------------------------------------------------------------
@@ -354,6 +374,7 @@ export type RuleId =
   | 'ill'
   | 'missed-quality'
   | 'hard-sunday'
+  | 'adapted'
   | 'asthma-warmup'
   | 'evening-meal'
   | 'progression';
@@ -378,7 +399,17 @@ export interface DayPlan {
   notes: PlanNote[];
   /** Rules that changed the session. */
   applied: RuleId[];
+  /** The split behind the paces. */
   twoKSplitSec: number;
+  /** What recent rows and club sessions do to a hard erg. */
+  change?: DayChange;
+}
+
+export interface DayChange extends QualityChange {
+  /** The person chose the original workout. */
+  kept: boolean;
+  original: WorkoutTemplate;
+  adapted: WorkoutTemplate;
 }
 
 export interface PlanInputs {
@@ -429,18 +460,94 @@ export function qualityDone(inputs: PlanInputs, date: ISODate): boolean {
   );
 }
 
-/** The most recent club Sunday before `date` was logged as hard or a race. */
-export function hardSundayBefore(inputs: PlanInputs, date: ISODate): boolean {
+/** The Sunday just before `date`, when its rowing was logged as hard or was a race. */
+export function hardSundayBefore(inputs: PlanInputs, date: ISODate): ISODate | undefined {
   const weekday = weekdayOf(date);
   const sunday = addDays(date, -(weekday % 7 === 0 ? 7 : weekday));
-  if (daysBetween(sunday, date) > 3) return false;
+  if (daysBetween(sunday, date) > 3) return undefined;
   if (inputs.raceDates?.has(sunday)) {
     const logged = inputs.sessions.find((session) => session.date === sunday && session.modality === 'club');
-    if (!logged || logged.feel === 'hard' || logged.feel === 'race') return true;
+    if (!logged || isHardFeel(logged.feel)) return sunday;
   }
-  return inputs.sessions.some(
-    (session) => session.date === sunday && (session.feel === 'hard' || session.feel === 'race'),
-  );
+  return inputs.sessions.some((session) => session.date === sunday && isHardFeel(session.feel)) ? sunday : undefined;
+}
+
+/** What the plan puts on a quality day before recent rows are looked at. */
+function qualityKind(inputs: PlanInputs, date: ISODate): 'test' | 'light' | 'hard' {
+  const sinceTest = weeksSinceTest(inputs.tests, date);
+  const light = cycleWeekFor(date, inputs.prefs.plan.cycleStart) === 4;
+  if (sinceTest !== undefined && ((sinceTest >= 8 && light && !hardSundayBefore(inputs, date)) || sinceTest >= 11)) return 'test';
+  return light ? 'light' : 'hard';
+}
+
+/** What recent rows and club sessions do to the hard erg on `date`, if there is one. */
+export function qualityChangeOn(inputs: PlanInputs, date: ISODate): (QualityChange & { kept: boolean }) | undefined {
+  const { prefs, sessions } = inputs;
+  if (weekdayOf(date) !== prefs.plan.qualityDay || qualityKind(inputs, date) !== 'hard' || isPoorReadiness(readinessFor(inputs.readiness, date))) return undefined;
+  // Every fourth week is light, so this looks back three weeks at most.
+  let clubChanges = 0;
+  for (let day = addDays(date, -7); clubChanges < 2; day = addDays(day, -7)) {
+    const before = qualityChangeOn(inputs, day);
+    if (!before || before.kept || !before.clubOnly) break;
+    clubChanges += 1;
+  }
+  const test = latestTest(inputs.tests);
+  const patternShorter = changesSinceTest(prefs.adapt, test).some((change) => {
+    if (!change.shorter || change.undone || change.date >= date || daysBetween(change.date, date) > 35) return false;
+    // It counts for the first hard erg after it only.
+    for (let day = addDays(date, -7); day > change.date; day = addDays(day, -7)) if (qualityKind(inputs, day) === 'hard') return false;
+    return true;
+  });
+  // All rows since the test: strong rows stay strong after they made the paces faster.
+  const votes = votesFor(sessions, { changes: [], keep: [] }, test, date);
+  const change = qualityChange({ date, sessions, hardSunday: hardSundayBefore(inputs, date), votes, patternShorter, clubChanges });
+  return change ? { ...change, kept: prefs.adapt.keep.includes(date) } : undefined;
+}
+
+const FOLLOWS_PLAN = new Set(['quality', 'readiness-easy']);
+
+/**
+ * The workout a planned hard erg should have now, when that differs from the
+ * one stored with it. Undefined when it is up to date or not the plan's own.
+ */
+export function updatedTemplate(inputs: PlanInputs, item: Pick<ScheduledWorkout, 'date' | 'template'>): WorkoutTemplate | undefined {
+  const stored = item.template.plan?.role;
+  if (!stored || !FOLLOWS_PLAN.has(stored)) return undefined;
+  const { role, template } = planDay(inputs, item.date);
+  if (role !== 'quality' || !template?.plan || !FOLLOWS_PLAN.has(template.plan.role)) return undefined;
+  return template.id === item.template.id ? undefined : template;
+}
+
+/** True when the paces have moved as far as they may and the rows still ask for more. */
+export function wantsNewTest(inputs: PlanInputs, today: ISODate): boolean {
+  const test = latestTest(inputs.tests);
+  const pattern = findPattern(votesFor(inputs.sessions, inputs.prefs.adapt, test), today, paceShift(inputs.prefs.adapt, test));
+  return pattern?.suggest === 'test';
+}
+
+function reasonText(reason: ChangeReason, date: ISODate, today: ISODate): string {
+  if (reason.code === 'pattern') return 'your last rows keep coming out easier than planned';
+  const name = weekdayName(weekdayOf(reason.date));
+  const day = reason.date === today ? 'today' : daysBetween(reason.date, date) === 7 ? `last ${name}` : `on ${name}`;
+  switch (reason.code) {
+    case 'harder':
+      return `you rowed harder than planned ${day}`;
+    case 'too-hard':
+      return `your row ${day} was too hard`;
+    default:
+      return `club rowing ${day} was hard`;
+  }
+}
+
+/** "4 × 8 min threshold" */
+export const mainSetText = (template: WorkoutTemplate) => (template.summary.split(',')[0] ?? template.summary).replace(/′/g, ' min').replace(/″/g, ' s');
+
+/** "You rowed harder than planned on Sunday, so Tuesday becomes 4 × 7 min threshold instead of 4 × 8 min threshold." */
+export function changeText(change: DayChange, date: ISODate, today: ISODate): string {
+  const reason = change.reasons.map((item) => reasonText(item, date, today)).join(' and ');
+  const day = date === today ? 'today' : `${daysBetween(today, date) >= 7 ? 'next ' : ''}${weekdayName(weekdayOf(date))}`;
+  const becomes = change.kind === 'light' ? `the light version: ${mainSetText(change.adapted)}` : mainSetText(change.adapted);
+  return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}, so ${day} becomes ${becomes}${change.kind === 'light' ? ',' : ''} instead of ${mainSetText(change.original)}.`;
 }
 
 export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
@@ -448,7 +555,7 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
   const weekday = weekdayOf(date);
   const season = seasonFor(date);
   const cycleWeek = cycleWeekFor(date, prefs.plan.cycleStart);
-  const split = currentTwoKSplit(inputs.tests);
+  const split = trainingSplit(prefs, inputs.tests);
   const role = roleForDay(prefs, weekday);
   const notes: PlanNote[] = [];
   const applied: RuleId[] = [];
@@ -467,7 +574,6 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
 
   if (role === 'quality') {
     const sinceTest = weeksSinceTest(inputs.tests, date);
-    const hardSunday = hardSundayBefore(inputs, date);
     if (isPoorReadiness(ready)) {
       base.template = readinessEasySession(split);
       applied.push('readiness');
@@ -482,7 +588,7 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
       }
       return base;
     }
-    if (sinceTest !== undefined && ((sinceTest >= 8 && cycleWeek === 4 && !hardSunday) || sinceTest >= 11)) {
+    if (sinceTest !== undefined && qualityKind(inputs, date) === 'test') {
       base.template = testSession(prefs.plan.testKind, split);
       applied.push(sinceTest >= 11 ? 'test-overdue' : 'test-due');
       notes.push({
@@ -490,13 +596,20 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
         tone: 'info',
         text: `It has been ${Math.floor(sinceTest)} weeks since your last test. Today's result resets your paces.`,
       });
-    } else if (hardSunday) {
-      base.template = qualitySession(season, 4, split);
-      applied.push('hard-sunday');
-      notes.push({ rule: 'hard-sunday', tone: 'info', text: 'Sunday was hard, so today is the lighter week-4 version.' });
     } else {
-      base.template = qualitySession(season, cycleWeek, split);
+      const original = qualitySession(season, cycleWeek, split);
+      base.template = original;
       applied.push('season', 'cycle');
+      const change = qualityChangeOn(inputs, date);
+      if (change) {
+        const light = qualitySession(season, 4, split);
+        const adapted = change.kind === 'shorter' ? shortenWorkout(original, split) : { ...light, plan: { role: 'quality' as const, ...light.plan, change: 'light' as const } };
+        base.change = { ...change, original, adapted };
+        if (!change.kept) {
+          base.template = adapted;
+          applied.push(change.reasons.some((reason) => reason.code === 'sunday') ? 'hard-sunday' : 'adapted');
+        }
+      }
     }
     if (base.template.intensity === 'hard' || base.template.intensity === 'max') {
       applied.push('asthma-warmup');

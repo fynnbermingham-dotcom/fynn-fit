@@ -37,6 +37,9 @@ export function splitFromTime(timeSec: number, meters: number): number {
   return meters > 0 ? (timeSec / meters) * 500 : 0;
 }
 
+/** Splits outside this range are typing mistakes. */
+export const isPlausibleSplit = (splitSec: number): boolean => splitSec >= 75 && splitSec <= 240;
+
 /** Concept2 formula: watts = 2.80 / (seconds per metre)³. */
 export function wattsFromSplit(splitSec: number): number {
   if (splitSec <= 0) return 0;

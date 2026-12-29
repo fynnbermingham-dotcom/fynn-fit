@@ -11,6 +11,10 @@ Google Calendar. (Dutch *hoes*: a cover, such as the one over a boat.)
   from timestamps, beeps, vibrates and keeps the screen on.
 - **Week**: a hard erg on Tuesday, strength and easy erg on Thursday, club
   rowing on Friday and Sunday, in 4-week cycles with paces from your 2k.
+- **It follows what you really rowed**: a log compares pace, length and feel
+  with the plan. A harder row, or hard club rowing, makes the next hard erg
+  shorter or lighter; three rows the same way move every pace by a second.
+  "Keep the original" undoes it. The rules are in `src/domain/adapt.ts`.
 - **Log**: sessions, charts, 2k tests and paces.
 - **Google Calendar**: finds free time, adds the planned workouts, and puts a
   weekly "log your rowing" reminder right after each club session. A demo

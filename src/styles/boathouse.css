@@ -225,6 +225,14 @@ button.board:active {
   font-weight: 600;
 }
 
+.board__line--result small {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .board__more {
   display: flex;
   align-items: center;

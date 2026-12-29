@@ -128,11 +128,32 @@ await step('finish and log', async () => {
   await top().getByText('How did it feel?').waitFor();
   await top().getByRole('radio', { name: 'Hard', exact: true }).click();
   await top().getByRole('radio', { name: /^7:/ }).click();
+  await top().getByRole('textbox', { name: 'Split of the hard pieces, minutes' }).fill('2');
+  await top().getByRole('textbox', { name: 'Split of the hard pieces, seconds' }).fill('4');
+  await top().getByRole('textbox', { name: 'Pieces done' }).fill('3');
+  await top().getByText(/Harder than planned/).waitFor();
+  await page.screenshot({ path: `${OUT}/log-sheet.png` });
   await top().getByRole('button', { name: 'Save workout' }).click();
-  await page.getByText(/^Logged/).waitFor();
+  await page.getByText(/^Logged. Harder than planned/).waitFor();
   await page.waitForTimeout(600);
   await closeOverlays();
   await page.getByText('Done', { exact: true }).waitFor();
+});
+
+await step('a harder row shortens the next Tuesday', async () => {
+  await page.getByText(/harder than planned today, so next Tuesday becomes 4 × 7 min threshold instead of 4 × 8 min threshold/).waitFor();
+  await page.getByRole('button', { name: 'Keep the original' }).click();
+  await page.getByText(/You kept the original workout/).waitFor();
+  await page.getByRole('button', { name: 'Use the shorter one' }).click();
+  await page.getByRole('button', { name: 'Keep the original' }).waitFor();
+});
+
+await step('planned and rowed', async () => {
+  await page.locator('.board').first().click();
+  await top().getByText('Planned and rowed').waitFor();
+  await top().getByText('Harder than planned').waitFor();
+  await page.waitForTimeout(500);
+  await closeOverlays();
 });
 
 await step('strength workout step by step', async () => {
@@ -164,6 +185,18 @@ await step('plan next week', async () => {
   await top().getByRole('button', { name: /^Add \d+ to calendar/ }).click();
   await page.getByText(/added to your calendar/).waitFor();
   await page.waitForTimeout(600);
+});
+
+await step('a planned workout follows the choice', async () => {
+  const tuesday = page.locator('.week-row').nth(1);
+  await tuesday.getByText(/shorter than the plan/).waitFor();
+  await tuesday.click();
+  await page.locator('.board__line').filter({ hasText: '4 × 7 min' }).waitFor();
+  await page.getByRole('button', { name: 'Keep the original' }).click();
+  await page.locator('.board__line').filter({ hasText: '4 × 8 min' }).waitFor();
+  await page.getByRole('button', { name: 'Use the shorter one' }).click();
+  await page.locator('.board__line').filter({ hasText: '4 × 7 min' }).waitFor();
+  await page.getByRole('button', { name: 'Back to today' }).click();
 });
 
 await step('log', async () => {

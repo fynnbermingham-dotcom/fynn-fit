@@ -379,11 +379,3 @@ export function flattenTimeline(template: WorkoutTemplate, twoKSplitSec: number)
   }
   return out;
 }
-
-/** Total metres planned on the erg, for distance steps only. */
-export function plannedDistance(template: WorkoutTemplate): number {
-  return template.blocks.reduce(
-    (sum, block) => sum + block.rounds * block.steps.reduce((inner, step) => inner + (step.distanceM ?? 0), 0),
-    0,
-  );
-}

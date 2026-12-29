@@ -1,5 +1,5 @@
 import { isISODate, startOfWeek, todayISO } from './dates';
-import type { Equipment, LibraryModality, TimeWindow, UserFitnessPreferences, Weekday } from './types';
+import type { Equipment, LibraryModality, PlanAdaptation, TimeWindow, UserFitnessPreferences, Weekday } from './types';
 import { LIBRARY_MODALITIES } from './types';
 
 export const ALL_EQUIPMENT: readonly Equipment[] = ['erg', 'mat', 'bands', 'chair', 'table', 'pullup-bar', 'dumbbells', 'kettlebell'];
@@ -22,6 +22,7 @@ export function defaultPreferences(today = todayISO()): UserFitnessPreferences {
     onboarded: false,
     athlete: { weightKg: 62, heightCm: 175, maxPullUps: 9, maxPushUps: 35, asthma: true },
     plan: { enabled: true, cycleStart: startOfWeek(today), qualityDay: 2, strengthDay: 4, clubDays: [5, 7], testKind: '2k' },
+    adapt: { changes: [], keep: [] },
     windows: {
       weekdayMorning: { enabled: true, start: '06:15', end: '07:15' },
       weekdayEvening: { enabled: true, start: '19:00', end: '21:30' },
@@ -68,6 +69,25 @@ const weekday = (value: unknown, fallback: Weekday): Weekday =>
 function windowOf(value: unknown, fallback: TimeWindow): TimeWindow {
   if (!isObject(value)) return fallback;
   return { enabled: bool(value.enabled, fallback.enabled), start: hhmm(value.start, fallback.start), end: hhmm(value.end, fallback.end) };
+}
+
+function adaptOf(value: unknown): PlanAdaptation {
+  const raw = isObject(value) ? value : {};
+  const changes = (Array.isArray(raw.changes) ? raw.changes : []).flatMap((item): PlanAdaptation['changes'] => {
+    if (!isObject(item) || typeof item.id !== 'string' || typeof item.at !== 'string' || !isISODate(item.date)) return [];
+    return [
+      {
+        id: item.id,
+        at: item.at,
+        date: item.date,
+        pace: item.pace === -1 || item.pace === 1 ? item.pace : 0,
+        shorter: item.shorter === true,
+        ...(item.suggest === 'easy-week' ? { suggest: item.suggest } : {}),
+        ...(item.undone === true ? { undone: true } : {}),
+      },
+    ];
+  });
+  return { changes, keep: (Array.isArray(raw.keep) ? raw.keep : []).filter((item): item is string => isISODate(item)) };
 }
 
 /** Fills gaps in stored preferences (older versions, hand edits, imports). */
@@ -117,6 +137,7 @@ export function normalizePreferences(raw: unknown, today = todayISO()): UserFitn
       clubDays: Array.isArray(plan.clubDays) ? plan.clubDays.map((day) => weekday(day, 5)).filter((day, index, list) => list.indexOf(day) === index) : base.plan.clubDays,
       testKind: plan.testKind === '30min' ? '30min' : '2k',
     },
+    adapt: adaptOf(raw.adapt),
     windows: {
       weekdayMorning: windowOf(windows.weekdayMorning, base.windows.weekdayMorning),
       weekdayEvening: windowOf(windows.weekdayEvening, base.windows.weekdayEvening),

@@ -3,7 +3,7 @@ import { formatClock, formatSplit, wattsFromSplit } from '@/domain/paces';
 import { latestTest, weeksSinceTest } from '@/domain/plan';
 import type { TestResult } from '@/domain/types';
 import { navigate } from '@/state/router';
-import { useTwoKSplit } from '@/state/selectors';
+import { useTrainingSplit, useTwoKSplit } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { toast } from '@/state/toast';
 import { confirmDialog } from '@/ui/confirm';
@@ -21,6 +21,8 @@ export function TestsPage() {
   const deleteTest = useApp((state) => state.deleteTest);
   const nowMs = useApp((state) => state.nowMs);
   const split = useTwoKSplit();
+  const training = useTrainingSplit();
+  const shift = Math.round(training - split);
   const latest = latestTest(tests);
   const since = weeksSinceTest(tests, todayISO(nowMs));
   const sorted = [...tests].sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -56,7 +58,12 @@ export function TestsPage() {
       ) : null}
       <section>
         <h3 className="group__title">Training paces</h3>
-        <PaceTable split={split} />
+        <PaceTable split={training} />
+        {shift ? (
+          <p className="group__footer">
+            {Math.abs(shift)} {Math.abs(shift) === 1 ? 'second' : 'seconds'} {shift < 0 ? 'faster' : 'slower'} than your last test, because of how your rows went since then. A new test starts again from its result.
+          </p>
+        ) : null}
         <p className="group__footer">Easy rows in zone 2 should feel conversational; trust the feel over the number on bad days.</p>
       </section>
       <Group title="Results">

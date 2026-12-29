@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { judgeSession } from '@/domain/adapt';
 import { formatDayLong, formatDayMonth, formatTime, formatWeekRange, startOfWeek } from '@/domain/dates';
 import { LADDERS } from '@/domain/exercises';
 import { formatClock, formatSplit } from '@/domain/paces';
@@ -17,6 +18,7 @@ import { formatKm, formatMeters, formatMinutes } from '@/ui/format';
 import { Icon } from '@/ui/Icon';
 import { Blade, oarForModality } from '@/ui/oars';
 import { NavAction, Page } from '@/ui/overlay';
+import { ResultGroup } from '@/ui/result';
 import { Charts } from './Charts';
 
 function Sessions() {
@@ -118,6 +120,8 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
     );
   }
 
+  const result = judgeSession(session);
+
   const remove = async () => {
     const ok = await confirmDialog({
       title: 'Delete this session?',
@@ -147,11 +151,13 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
         </p>
       </section>
 
+      {session.plan && result ? <ResultGroup plan={session.plan} session={session} result={result} /> : null}
+
       <Group>
         <Row label="Duration" value={formatMinutes(session.durationMin)} />
-        {session.feel ? <Row label="Felt" value={FEEL_LABEL[session.feel]} /> : null}
+        {session.feel && !session.plan ? <Row label="Felt" value={FEEL_LABEL[session.feel]} /> : null}
         {session.rpe ? <Row label="Effort" value={`${session.rpe}/10`} /> : null}
-        <Row label="Energy (estimate)" value={`${session.kcal} kcal`} />
+        <Row label="Energy" value={`about ${session.kcal} kcal`} />
       </Group>
 
       {session.erg ? (
