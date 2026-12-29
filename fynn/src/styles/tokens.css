@@ -1,155 +1,210 @@
 /*
- * Design tokens. Light values are the default; dark values apply when the
- * system is dark (unless the user forced light) or when the user forced dark.
- * The two dark blocks at the bottom must stay identical.
+ * Design tokens: a Dutch snack wall. Tiled walls, menu boards, paper receipts
+ * and enamel signs. Light values are the default (mint tiles); dark values
+ * (bottle green tiles) apply when the system is dark (unless the user forced
+ * light) or when the user forced dark. The two dark blocks must stay identical.
  */
+@font-face {
+  font-family: 'Shrikhand';
+  src: url('/fonts/shrikhand.woff2') format('woff2');
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Archivo';
+  font-weight: 100 900;
+  src: url('/fonts/archivo-ext.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF;
+}
+
+@font-face {
+  font-family: 'Archivo';
+  font-weight: 100 900;
+  src: url('/fonts/archivo.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2212;
+}
+
+@font-face {
+  font-family: 'Sometype Mono';
+  font-weight: 400 700;
+  src: url('/fonts/sometype-mono.woff2') format('woff2');
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
 
-  /* Surfaces */
-  --bg: #f2f2f7;
-  --surface: #ffffff;
-  --surface-2: #f2f2f7;
-  --fill: rgba(118, 118, 128, 0.12);
-  --fill-strong: rgba(118, 118, 128, 0.2);
-  --separator: rgba(60, 60, 67, 0.17);
-  --bar: rgba(249, 249, 251, 0.86);
-  --backdrop: rgba(0, 0, 0, 0.38);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.16);
-
-  /* Text */
-  --text: #0b0b0f;
-  --text-2: #5c5c63;
-  --text-3: #8a8a8f;
-
-  /* Accent */
-  --tint: #6a4ce2;
-  --tint-text: #5a3dd0;
-  --tint-soft: rgba(106, 76, 226, 0.12);
-  --tint-fill: #6a4ce2;
+  --bg: #a9dcc6;
+  --grout: #98cfb8;
+  --surface: #fffdf6;
+  --surface-2: #f3eedd;
+  --fill: rgba(16, 48, 42, 0.1);
+  --fill-strong: rgba(16, 48, 42, 0.22);
+  --separator: rgba(16, 48, 42, 0.2);
+  --backdrop: rgba(8, 26, 21, 0.55);
+  --text: #10302a;
+  --text-2: #2f5a4e;
+  --text-3: #385b50;
+  --on-wall-2: #24503f;
+  --tint: #b52b17;
+  --tint-text: #a32512;
+  --tint-soft: rgba(212, 53, 31, 0.13);
+  --tint-fill: #d4351f;
+  --tint-edge: #94200f;
+  --danger-text: #a32512;
+  --danger-soft: rgba(212, 53, 31, 0.13);
+  --good: #1e7d3a;
+  --warning: #a86a00;
+  --serious: #c4551c;
+  --critical: #d4351f;
+  --protein: #b8357f;
+  --carbs: #c98500;
+  --fat: #2f7fc4;
+  --series: #1d6b57;
+  --neutral-mark: #7d8a84;
+  --chart-grid: #e6e1d1;
+  --chart-axis: #b9b7a8;
+  --chart-ink: #385b50;
   --on-tint: #ffffff;
-  --danger-text: #c5221f;
-  --danger-soft: rgba(220, 60, 61, 0.1);
+  --bar: var(--bg);
+  --shadow-card: none;
+  --shadow-float: 0 10px 0 rgba(0, 0, 0, 0.14);
 
-  /* Status (reserved: never used as a series colour) */
-  --good: #0aac23;
-  --warning: #fbb315;
-  --serious: #f18a59;
-  --critical: #dc3c3d;
+  /* Materials that look the same day and night */
+  --steel: #1b2422;
+  --steel-2: #2f3b38;
+  --steel-edge: #3f4e49;
+  --on-steel: #fff3d8;
+  --on-steel-2: #b7c9c0;
+  --paper: #fffdf6;
+  --cream: #fff3d8;
+  --ink: #1c1c1a;
+  --ink-green: #10302a;
+  --mustard: #f4b81f;
+  --mustard-edge: #ab7a06;
+  --ketchup: #d9381f;
 
-  /* Macro series, in fixed order */
-  --protein: #257de0;
-  --carbs: #f47230;
-  --fat: #00b894;
-  --series: #6a4ce2;
-  --neutral-mark: #9a9aa1;
-
-  /* Chart ink */
-  --chart-grid: #e7e7e7;
-  --chart-axis: #c2c2c2;
-  --chart-ink: #666666;
-
-  /* Shape & motion */
-  --radius-card: 20px;
-  --radius-control: 14px;
-  --radius-small: 10px;
+  /* Shape & motion: enamel plates and steel frames, so small radii */
+  --radius-card: 8px;
+  --radius-control: 8px;
+  --radius-small: 6px;
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
+  /* The tiled wall behind every screen */
+  --tile: 49px;
+  --tiles: linear-gradient(var(--grout) 2px, transparent 2px), linear-gradient(90deg, var(--grout) 2px, transparent 2px);
+
   /* Layout */
-  --tabbar-height: 54px;
-  --navbar-height: 44px;
+  --tabbar-height: 58px;
+  --navbar-height: 48px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --gutter: 16px;
 
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif;
-  --font-rounded: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Roboto,
-    Arial, sans-serif;
+  /* Text, sign lettering (titles and big numbers) and the till printer */
+  --font: 'Archivo', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Shrikhand', 'Archivo', Georgia, serif;
+  --font-receipt: 'Sometype Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #000000;
-    --surface: #1c1c1e;
-    --surface-2: #2c2c2e;
-    --fill: rgba(118, 118, 128, 0.24);
-    --fill-strong: rgba(118, 118, 128, 0.36);
-    --separator: rgba(110, 110, 118, 0.42);
-    --bar: rgba(22, 22, 24, 0.84);
-    --backdrop: rgba(0, 0, 0, 0.6);
-    --shadow-card: none;
-    --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.5);
-    --text: #ffffff;
-    --text-2: #a6a6ad;
-    --text-3: #77777e;
-    --tint: #9887ef;
-    --tint-text: #ab9df6;
-    --tint-soft: rgba(152, 135, 239, 0.2);
-    --danger-text: #ff6f66;
-    --danger-soft: rgba(220, 60, 61, 0.2);
-    --protein: #338ced;
-    --carbs: #e76624;
-    --fat: #00a888;
-    --series: #9887ef;
-    --neutral-mark: #6f6f76;
-    --chart-grid: #303030;
-    --chart-axis: #474747;
-    --chart-ink: #9c9c9c;
+    --bg: #0e3b31;
+    --grout: #0a3028;
+    --surface: #1b2422;
+    --surface-2: #2b3633;
+    --fill: rgba(255, 243, 216, 0.11);
+    --fill-strong: rgba(255, 243, 216, 0.24);
+    --separator: rgba(255, 243, 216, 0.17);
+    --backdrop: rgba(0, 0, 0, 0.62);
+    --text: #fff3d8;
+    --text-2: #bdd0c6;
+    --text-3: #93aa9f;
+    --on-wall-2: #b5d3c4;
+    --tint: #f4b81f;
+    --tint-text: #f7c544;
+    --tint-soft: rgba(244, 184, 31, 0.17);
+    --tint-fill: #d4351f;
+    --tint-edge: #8c1f0f;
+    --danger-text: #ff8f7d;
+    --danger-soft: rgba(255, 110, 90, 0.18);
+    --good: #6fcf7f;
+    --warning: #f4b81f;
+    --serious: #ee7a2f;
+    --critical: #f0563f;
+    --protein: #d4549f;
+    --carbs: #c98a0e;
+    --fat: #4a94d9;
+    --series: #6dbd9c;
+    --neutral-mark: #87948e;
+    --chart-grid: #33403c;
+    --chart-axis: #55635e;
+    --chart-ink: #a9bbb2;
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #000000;
-  --surface: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --fill: rgba(118, 118, 128, 0.24);
-  --fill-strong: rgba(118, 118, 128, 0.36);
-  --separator: rgba(110, 110, 118, 0.42);
-  --bar: rgba(22, 22, 24, 0.84);
-  --backdrop: rgba(0, 0, 0, 0.6);
-  --shadow-card: none;
-  --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.5);
-  --text: #ffffff;
-  --text-2: #a6a6ad;
-  --text-3: #77777e;
-  --tint: #9887ef;
-  --tint-text: #ab9df6;
-  --tint-soft: rgba(152, 135, 239, 0.2);
-  --danger-text: #ff6f66;
-  --danger-soft: rgba(220, 60, 61, 0.2);
-  --protein: #338ced;
-  --carbs: #e76624;
-  --fat: #00a888;
-  --series: #9887ef;
-  --neutral-mark: #6f6f76;
-  --chart-grid: #303030;
-  --chart-axis: #474747;
-  --chart-ink: #9c9c9c;
+  --bg: #0e3b31;
+  --grout: #0a3028;
+  --surface: #1b2422;
+  --surface-2: #2b3633;
+  --fill: rgba(255, 243, 216, 0.11);
+  --fill-strong: rgba(255, 243, 216, 0.24);
+  --separator: rgba(255, 243, 216, 0.17);
+  --backdrop: rgba(0, 0, 0, 0.62);
+  --text: #fff3d8;
+  --text-2: #bdd0c6;
+  --text-3: #93aa9f;
+  --on-wall-2: #b5d3c4;
+  --tint: #f4b81f;
+  --tint-text: #f7c544;
+  --tint-soft: rgba(244, 184, 31, 0.17);
+  --tint-fill: #d4351f;
+  --tint-edge: #8c1f0f;
+  --danger-text: #ff8f7d;
+  --danger-soft: rgba(255, 110, 90, 0.18);
+  --good: #6fcf7f;
+  --warning: #f4b81f;
+  --serious: #ee7a2f;
+  --critical: #f0563f;
+  --protein: #d4549f;
+  --carbs: #c98a0e;
+  --fat: #4a94d9;
+  --series: #6dbd9c;
+  --neutral-mark: #87948e;
+  --chart-grid: #33403c;
+  --chart-axis: #55635e;
+  --chart-ink: #a9bbb2;
 }
 
 @media (prefers-contrast: more) {
   :root {
-    --text-2: #3c3c43;
-    --text-3: #5c5c63;
-    --separator: rgba(60, 60, 67, 0.5);
+    --text-2: #1c4035;
+    --text-3: #2f5a4e;
+    --on-wall-2: #10302a;
+    --separator: rgba(16, 48, 42, 0.55);
   }
   :root[data-theme='dark'] {
-    --text-2: #d0d0d6;
-    --text-3: #a6a6ad;
-    --separator: rgba(160, 160, 168, 0.7);
+    --text-2: #e3ebe6;
+    --text-3: #bdd0c6;
+    --on-wall-2: #fff3d8;
+    --separator: rgba(255, 243, 216, 0.6);
   }
 }
 
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --text-2: #d0d0d6;
-    --text-3: #a6a6ad;
-    --separator: rgba(160, 160, 168, 0.7);
+    --text-2: #e3ebe6;
+    --text-3: #bdd0c6;
+    --on-wall-2: #fff3d8;
+    --separator: rgba(255, 243, 216, 0.6);
   }
 }

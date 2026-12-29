@@ -8,7 +8,7 @@ export function InstallPage() {
   return (
     <Page title="Add to Home Screen">
       {installed ? (
-        <Banner tone="success" title="Fynn is installed">
+        <Banner tone="success" title="Chapsels is installed">
           You are using the Home Screen app. It works offline and keeps its data on this phone.
         </Banner>
       ) : null}
@@ -30,7 +30,7 @@ export function InstallPage() {
           <li>
             Keep <strong>Open as Web App</strong> switched on, then tap <strong>Add</strong>.
           </li>
-          <li>Open Fynn from its icon on the Home Screen.</li>
+          <li>Open Chapsels from its icon on the Home Screen.</li>
         </ol>
       </section>
 
@@ -52,7 +52,7 @@ export function InstallPage() {
       <section className="card stack stack--tight">
         <h2 className="card__title">Good to know</h2>
         <ul className="bullet-list">
-          <li>Fynn works offline once installed. Barcode lookups need a connection.</li>
+          <li>Chapsels works offline once installed. Barcode lookups need a connection.</li>
           <li>The camera asks for permission the first time you scan.</li>
           <li>Updates install themselves; you get a message when a new version is ready.</li>
           <li>Export a backup now and then. If you delete the app, its data is deleted too.</li>

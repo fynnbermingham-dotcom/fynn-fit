@@ -6,7 +6,7 @@ import { useToday } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { quickLog } from '@/screens/today/TodayScreen';
 import { Empty, SearchField, Segmented } from '@/ui/controls';
-import { ProductRow } from '@/ui/food';
+import { Hatch } from '@/ui/food';
 import { Icon } from '@/ui/Icon';
 import { recentProducts, searchCatalog, sortByName } from './search';
 
@@ -50,8 +50,8 @@ export function FoodsScreen() {
   }, [products, filter, query]);
 
   const grouped = !query.trim() && filter === 'all';
-  const row = (product: FoodProduct) => (
-    <ProductRow
+  const hatch = (product: FoodProduct) => (
+    <Hatch
       key={product.id}
       product={product}
       energyUnit={energyUnit}
@@ -76,7 +76,7 @@ export function FoodsScreen() {
             </button>
           </div>
           <p className="large-header__sub">
-            {products.length} {products.length === 1 ? 'food' : 'foods'} in your list. Tap + on a food to log it now.
+            {products.length} {products.length === 1 ? 'food' : 'foods'} on the wall. Tap + to log one now.
           </p>
         </header>
         <SearchField value={query} onChange={setQuery} placeholder="Search foods, brands or barcodes" />
@@ -118,11 +118,11 @@ export function FoodsScreen() {
           groupByCategory(filtered).map(([category, list]) => (
             <section key={category} aria-label={category}>
               <h2 className="group__title">{category}</h2>
-              <div className="group">{list.map(row)}</div>
+              <div className="wall">{list.map(hatch)}</div>
             </section>
           ))
         ) : (
-          <div className="group">{filtered.map(row)}</div>
+          <div className="wall">{filtered.map(hatch)}</div>
         )}
       </div>
     </main>

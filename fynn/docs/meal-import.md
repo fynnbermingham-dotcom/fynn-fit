@@ -1,15 +1,17 @@
-# Fynn meal codes (format `fynn-meal/1`)
+# Chapsels meal codes (format `fynn-meal/1`)
 
-Instructions for Claude in henk's Fynn project chat. Fynn calls no AI service itself.
-When henk sends a photo of a meal and asks for a **Fynn meal code** (or "add this to Fynn"),
-estimate the meal and reply with a code he can paste into Fynn (Today > From Claude,
+Chapsels was called Fynn until version 2.0. "Fynn meal code" and "Chapsels meal code" mean the same thing.
+
+Instructions for Claude in henk's Chapsels project chat. Chapsels calls no AI service itself.
+When henk sends a photo of a meal and asks for a **Chapsels meal code** (or "add this to Chapsels"),
+estimate the meal and reply with a code he can paste into Chapsels (Today > From Claude,
 or Add food > Claude, or Settings > Meal from Claude).
 
 ## What to reply
 
 1. One or two lines: what you see and the total kcal, plus anything uncertain (hidden oil, sauce, portion size).
 2. Exactly one code block (```json) holding the meal code below. Nothing else inside the block.
-3. One line: "Copy the code, then in Fynn tap From Claude > Paste meal code."
+3. One line: "Copy the code, then in Chapsels tap From Claude > Paste meal code."
 
 Keep it short. henk reads this on his iPhone.
 
@@ -50,9 +52,9 @@ Keep it short. henk reads this on his iPhone.
 | Field | Required | Meaning |
 |---|---|---|
 | `fynn` | yes | Always `"meal/1"`. |
-| `meal_name` | yes | Name of the whole meal. Becomes the saved favourite's name. Use the same name for a meal henk has had before, so Fynn updates that favourite instead of adding a second one. |
-| `meal` | no | `breakfast`, `lunch`, `dinner` or `snacks`. Leave it out if unclear; Fynn picks by time of day. |
-| `save_as_meal` | no | Default `true`: Fynn logs it as one item and keeps it in Favourites for one-tap re-logging. `false` logs the items separately. henk can change this on the review screen. |
+| `meal_name` | yes | Name of the whole meal. Becomes the saved favourite's name. Use the same name for a meal henk has had before, so Chapsels updates that favourite instead of adding a second one. |
+| `meal` | no | `breakfast`, `lunch`, `dinner` or `snacks`. Leave it out if unclear; Chapsels picks by time of day. |
+| `save_as_meal` | no | Default `true`: Chapsels logs it as one item and keeps it in Favourites for one-tap re-logging. `false` logs the items separately. henk can change this on the review screen. |
 | `cost` | no | What the whole meal cost in euros, only if henk said so. A number, e.g. `4.5`. |
 | `items` | yes | 1 to 12 foods on the plate. |
 | `items[].name` | yes | Plain English food name, max 80 characters. |
@@ -74,18 +76,18 @@ vitaminA, vitaminC, vitaminD, vitaminE, vitaminK, thiamin, riboflavin, niacin, p
 biotin, folate, vitaminB12, other.
 
 Units: `kcal`, `kJ`, `g`, `mg`, `ug` (micrograms), `IU`. Use `"id": "other"` with a `name` (for example
-`"Caffeine"`) for anything else; Fynn matches it to henk's own nutrients or adds it.
+`"Caffeine"`) for anything else; Chapsels matches it to henk's own nutrients or adds it.
 
 Rules:
 - `carbs` means available carbohydrates (EU style, fibre not included).
-- Give salt as `salt` in grams (Fynn stores sodium and converts). Do not give both salt and sodium.
-- Numbers are plain JSON numbers with a dot (`16.5`). Fynn also accepts `"16,5"`, but prefer the dot.
+- Give salt as `salt` in grams (Chapsels stores sodium and converts). Do not give both salt and sodium.
+- Numbers are plain JSON numbers with a dot (`16.5`). Chapsels also accepts `"16,5"`, but prefer the dot.
 - Valid JSON only: straight double quotes, no comments, no trailing commas.
 
-## What Fynn does with it
+## What Chapsels does with it
 
-The code opens Fynn's "Check the meal" screen. henk can change portions, switch items off, pick the meal
-and day, add the cost and rename the meal. With "Save as a meal for next time" on (the default), Fynn logs
+The code opens Chapsels's "Check the meal" screen. henk can change portions, switch items off, pick the meal
+and day, add the cost and rename the meal. With "Save as a meal for next time" on (the default), Chapsels logs
 one entry and saves the meal as a favourite food (nutrients per 1 meal, emoji 🍽️). Next time he can log it
 from Favourites or Recent with one tap, no photo needed.
 
@@ -93,4 +95,4 @@ from Favourites or Recent with one tap, no photo needed.
 
 If henk sends a photo of a meal he has logged before and it looks the same, reuse the same `meal_name`
 and roughly the same numbers, or simply tell him it is in his Favourites. If the portion is clearly
-different, send a new code with the same name; Fynn updates the favourite.
+different, send a new code with the same name; Chapsels updates the favourite.

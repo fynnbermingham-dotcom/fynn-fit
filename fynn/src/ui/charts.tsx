@@ -5,7 +5,7 @@
  * keyboard focus, and a hidden table for screen readers. Status colours are
  * only used together with an icon and a word.
  */
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GoalProgress, GoalStatus } from '@/domain/calc';
 import type { GoalKind } from '@/domain/types';
 import { formatNumber, formatPercent } from '@/domain/units';
@@ -37,94 +37,113 @@ export function StatusBadge({ status, kind, text }: { status: GoalStatus; kind?:
 }
 
 // ---------------------------------------------------------------------------
-// Calorie ring: a radial meter split into the energy from each macro
+// Kitchen scale: energy eaten on a half-round dial, with what is left on it
 // ---------------------------------------------------------------------------
 
-export interface RingSegment {
-  key: string;
-  label: string;
-  /** Any unit; only the shares matter. */
-  value: number;
-  color: string;
-}
-
-export interface CalorieRingProps {
+export interface KitchenScaleProps {
   /** Eaten so far, in the unit shown. */
   consumed: number;
   goal: number | undefined;
   unit: string;
-  segments: readonly RingSegment[];
-  size?: number;
-  stroke?: number;
 }
 
-const RING_GAP = 2;
+const DIAL_STEPS = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
+const DIAL_CENTRE = 150;
 
-export function CalorieRing({ consumed, goal, unit, segments, size = 172, stroke = 16 }: CalorieRingProps) {
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
+/** The dial always has five big steps and runs at least 10% past the goal. */
+export function dialMax(consumed: number, goal: number | undefined): number {
+  const target = goal !== undefined && goal > 0 ? goal * 1.1 : Math.max(2000, consumed * 1.1);
+  const step = DIAL_STEPS.find((value) => value * 5 >= target) ?? Math.ceil(target / 5000) * 1000;
+  return step * 5;
+}
+
+/** A point on the dial: fraction 0 is far left, 1 is far right. */
+function dialPoint(radius: number, fraction: number): string {
+  const angle = Math.PI * (1 + fraction);
+  return `${(DIAL_CENTRE + radius * Math.cos(angle)).toFixed(1)} ${(DIAL_CENTRE + radius * Math.sin(angle)).toFixed(1)}`;
+}
+
+export function KitchenScale({ consumed, goal, unit }: KitchenScaleProps) {
   const hasGoal = goal !== undefined && goal > 0;
-  const fraction = hasGoal ? Math.min(consumed / goal, 1) : consumed > 0 ? 1 : 0;
-  const filled = fraction * circumference;
   const over = hasGoal && consumed > goal;
-
-  const visible = segments.filter((segment) => segment.value > 0);
-  const total = visible.reduce((sum, segment) => sum + segment.value, 0);
-  const parts =
-    total > 0
-      ? visible.map((segment) => ({ ...segment, length: (segment.value / total) * filled }))
-      : consumed > 0
-        ? [{ key: 'other', label: 'Other', value: consumed, color: 'var(--neutral-mark)', length: filled }]
-        : [];
-  const needsGaps = parts.length > 1;
-  const fullCircle = fraction >= 1;
-
-  let offset = 0;
-  const arcs = parts.map((part, index) => {
-    const isLast = index === parts.length - 1;
-    // Gaps sit between segments, and after the last one only when the ring
-    // closes on itself.
-    const gap = needsGaps && (!isLast || fullCircle) ? RING_GAP : 0;
-    const length = Math.max(0, part.length - gap);
-    const arc = { ...part, start: offset, length };
-    offset += part.length;
-    return arc;
-  });
-
-  const remaining = hasGoal ? Math.max(0, goal - consumed) : 0;
-  const hero = hasGoal ? (over ? consumed - goal : remaining) : consumed;
+  const max = dialMax(consumed, goal);
+  const hero = formatNumber(hasGoal ? Math.abs(goal - consumed) : consumed, 0);
   const caption = hasGoal ? (over ? `${unit} over` : `${unit} left`) : `${unit} eaten`;
-  const shares = total > 0 ? visible.map((segment) => `${segment.label} ${formatPercent(segment.value / total)}`).join(', ') : '';
   const label = hasGoal
-    ? `${formatNumber(consumed, 0)} of ${formatNumber(goal, 0)} ${unit} eaten, ${over ? `${formatNumber(consumed - goal, 0)} over` : `${formatNumber(remaining, 0)} left`}. ${shares}`
-    : `${formatNumber(consumed, 0)} ${unit} eaten. ${shares}`;
+    ? `${formatNumber(consumed, 0)} of ${formatNumber(goal, 0)} ${unit} eaten, ${hero} ${over ? 'over' : 'left'}.`
+    : `${formatNumber(consumed, 0)} ${unit} eaten.`;
+  const needle = Math.min(Math.max(consumed / max, 0), 1);
+  const goalAt = hasGoal ? goal / max : 1;
 
   return (
-    <div className="ring" style={{ width: size, height: size }} role="img" aria-label={label}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <circle className="ring__track" cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} />
-        {arcs.map((arc) => (
-          <circle
-            key={arc.key}
-            className="ring__segment"
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke={arc.color}
-            strokeWidth={stroke}
-            strokeDasharray={`${arc.length} ${circumference}`}
-            strokeDashoffset={-arc.start}
-          />
-        ))}
+    <div className="scale" role="img" aria-label={label}>
+      <svg viewBox="-6 -4 312 164" aria-hidden="true">
+        <path className="scale__frame" d="M-2 158A152 152 0 0 1 302 158Z" />
+        <path className="scale__plate" d="M8 152A142 142 0 0 1 292 152Z" />
+        {hasGoal ? <path className="scale__over" d={`M${dialPoint(137, goalAt)}A137 137 0 0 1 ${dialPoint(137, 1)}`} /> : null}
+        {Array.from({ length: 51 }, (_, index) => {
+          const big = index % 10 === 0;
+          return (
+            <path
+              key={index}
+              className="scale__tick"
+              strokeWidth={big ? 3 : 1.5}
+              d={`M${dialPoint(130, index / 50)}L${dialPoint(big ? 113 : 121, index / 50)}`}
+            />
+          );
+        })}
+        {Array.from({ length: 6 }, (_, index) => {
+          const [x = '0', y = '0'] = dialPoint(94, index / 5).split(' ');
+          const atEnd = index === 0 || index === 5;
+          return (
+            <text key={index} x={x} y={Number(y) + (atEnd ? -3 : 5)} fontSize={max >= 10000 ? 11 : 13}>
+              {(max / 5) * index}
+            </text>
+          );
+        })}
+        <text className="scale__value" x={DIAL_CENTRE} y={143} fontSize={hero.length > 5 ? 42 : 50}>
+          {hero}
+        </text>
+        <text x={DIAL_CENTRE} y={94} fontSize={14}>
+          {caption}
+        </text>
+        <path className="scale__needle" d="M20 150H42" style={{ transform: `rotate(${(needle * 180).toFixed(2)}deg)` }} />
       </svg>
-      <div className="ring__center" aria-hidden="true">
-        <span className="ring__value">{formatNumber(hero, 0)}</span>
-        <span className="ring__label">
-          {over ? <Icon name="alert-circle" size={13} strokeWidth={2.4} className="status__icon--over" /> : null} {caption}
-        </span>
-      </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sauce bottle: one macro, filled up to its goal. Past a limit it drips.
+// ---------------------------------------------------------------------------
+
+export function SauceBottle({ ratio, over, color }: { ratio: number; over: boolean; color: string }) {
+  const clip = useId();
+  const fill = Number.isFinite(ratio) ? Math.min(Math.max(ratio, 0), 1) : 0;
+  return (
+    <svg
+      className="bottle"
+      viewBox="0 0 48 100"
+      width={42}
+      height={88}
+      aria-hidden="true"
+      style={{ '--sauce': color } as CSSProperties}
+    >
+      <clipPath id={clip}>
+        <path d="M6 40Q6 32 14 32H34Q42 32 42 40V90Q42 97 35 97H13Q6 97 6 90Z" />
+      </clipPath>
+      <path className="bottle__cap" d="M20 22 22.5 3h3L28 22ZM14 21H34a2 2 0 0 1 2 2V30a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V23a2 2 0 0 1 2-2Z" />
+      <g clipPath={`url(#${clip})`}>
+        <rect className="bottle__body" width="48" height="100" />
+        <path
+          className="bottle__sauce"
+          d="M0 34q6-4 12 0t12 0 12 0 12 0V104H0Z"
+          style={{ transform: `translateY(${((1 - fill) * 66).toFixed(1)}px)` }}
+        />
+        <rect className="bottle__shine" x="11" y="38" width="4" height="52" rx="2" />
+      </g>
+      {over ? <path className="bottle__cap" d="M27 5q10 2 10 14 0 6-3 6t-3-6q0-7-5-9Z" /> : null}
+    </svg>
   );
 }
 
@@ -137,7 +156,7 @@ export interface MeterProps {
   color?: string;
   thin?: boolean;
   tinted?: boolean;
-  /** Marks where 100% is once the bar runs past it. */
+  /** For limits: only the part past 100% turns red. */
   showLimit?: boolean;
 }
 
@@ -149,14 +168,14 @@ export function Meter({ ratio, color, thin, tinted, showLimit }: MeterProps) {
   return (
     <div className={`meter${thin ? ' meter--thin' : ''}${tinted ? ' meter--tinted' : ''}`} style={style} aria-hidden="true">
       <div className="meter__fill" style={{ width: `${width}%` }} />
-      {showLimit && safe > 1 ? <div className="meter__limit" style={{ left: `calc(${100 / scale}% - 1px)` }} /> : null}
+      {showLimit && safe > 1 ? <div className="meter__excess" style={{ left: `${100 / scale}%` }} /> : null}
     </div>
   );
 }
 
 export interface MeterRowProps {
   label: ReactNode;
-  /** Identity colour (macros). Limits switch to status colours when near or over. */
+  /** Identity colour (macros). Rows without one use the series colour, or amber near a limit. */
   color?: string;
   swatch?: boolean;
   /** "<strong>4.1</strong> / 6 g" style value text. */

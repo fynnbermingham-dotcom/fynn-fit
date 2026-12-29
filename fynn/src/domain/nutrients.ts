@@ -60,7 +60,7 @@ function def(
 }
 
 /**
- * Every standard nutrient Fynn tracks, in display order.
+ * Every standard nutrient Chapsels tracks, in display order.
  *
  * Default goals for vitamins and minerals are the EU nutrient reference
  * values; energy, fat, saturates, carbohydrate, sugars, protein and salt use

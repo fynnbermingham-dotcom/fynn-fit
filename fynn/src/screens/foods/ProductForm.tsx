@@ -449,7 +449,7 @@ export function ProductForm({ value: product, onChange, showErrors }: ProductFor
           </div>
         ) : null}
 
-        <Group footer="On US and Canadian labels, carbohydrates include fibre. Fynn then subtracts the fibre to get net carbs.">
+        <Group footer="On US and Canadian labels, carbohydrates include fibre. Chapsels then subtracts the fibre to get net carbs.">
           <div className="row">
             <span className="row__main">
               <span className="row__label">Carbs include fibre</span>

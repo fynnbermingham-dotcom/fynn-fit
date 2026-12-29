@@ -413,8 +413,8 @@ export function ScanScreen({ mode: initialMode, target }: { mode?: ScanMode; tar
               <div className="scan-card__title">Not in Open Food Facts yet</div>
               <div className="scan-card__text">
                 {AI_SCANNING_ENABLED
-                  ? `Barcode ${phase.barcode} is unknown. Scan the nutrition label and Fynn creates the food for you.`
-                  : `Barcode ${phase.barcode} is unknown. Add the label once and Fynn remembers the food. Tip: copy the nutrition table with Live Text and use Paste label text.`}
+                  ? `Barcode ${phase.barcode} is unknown. Scan the nutrition label and Chapsels creates the food for you.`
+                  : `Barcode ${phase.barcode} is unknown. Add the label once and Chapsels remembers the food. Tip: copy the nutrition table with Live Text and use Paste label text.`}
               </div>
               <div className="btn-row">
                 {AI_SCANNING_ENABLED ? (
@@ -501,7 +501,7 @@ export function ScanScreen({ mode: initialMode, target }: { mode?: ScanMode; tar
               className="scan__pill scan__pill--inline"
               onClick={() => navigate.replaceTop({ name: 'importMeal', target: logTarget })}
             >
-              <Icon name="sparkles" size={16} /> Meal photo? Get a meal code from Claude
+              <Icon name="receipt" size={16} /> Meal photo? Get a meal code from Claude
             </button>
           ) : null}
 

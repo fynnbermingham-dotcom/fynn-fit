@@ -7,7 +7,7 @@ export function AboutPage() {
     <Page title="About">
       <div className="about-hero">
         <Logo size={72} className="welcome__logo" />
-        <h2 className="welcome__title">Fynn</h2>
+        <h2 className="welcome__title">Chapsels</h2>
         <p className="hint">Version {__APP_VERSION__}</p>
         <p className="welcome__text">Food, nutrients and what it all costs, kept on your own phone.</p>
       </div>
@@ -23,14 +23,14 @@ export function AboutPage() {
         />
         <Row
           label="Meals from Claude"
-          sub="Meal photos are estimated by Claude in your own chat. Fynn only reads the meal code you paste in, and calls no AI service itself."
+          sub="Meal photos are estimated by Claude in your own chat. Chapsels only reads the meal code you paste in, and calls no AI service itself."
         />
       </Group>
 
       <Group title="Please note">
         <Row
           label="Not medical advice"
-          sub="Fynn helps you notice patterns. Values from labels, databases and photos can be wrong. For medical or dietary decisions, talk to a doctor or dietitian."
+          sub="Chapsels helps you notice patterns. Values from labels, databases and photos can be wrong. For medical or dietary decisions, talk to a doctor or dietitian."
         />
         <Row
           label="Your privacy"

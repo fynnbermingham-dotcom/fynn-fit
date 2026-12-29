@@ -95,7 +95,7 @@ function persist(write: (store: DataStore) => Promise<void>): void {
   });
 }
 
-const THEME_COLORS = { light: '#f2f2f7', dark: '#000000' } as const;
+const THEME_COLORS = { light: '#a9dcc6', dark: '#0e3b31' } as const;
 
 /** Applies the theme to the page and remembers it for the next launch. */
 export function applyTheme(theme: ThemePreference): void {

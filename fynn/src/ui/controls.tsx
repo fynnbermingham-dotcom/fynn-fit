@@ -19,9 +19,11 @@ export interface SegmentedProps<T extends string> {
   options: readonly SegmentedOption<T>[];
   onChange(value: T): void;
   large?: boolean;
+  /** Paper tabs standing on a receipt instead of a switch. */
+  tabs?: boolean;
 }
 
-export function Segmented<T extends string>({ label, value, options, onChange, large }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ label, value, options, onChange, large, tabs }: SegmentedProps<T>) {
   const index = Math.max(0, options.findIndex((option) => option.value === value));
   const select = (next: T) => {
     if (next === value) return;
@@ -37,7 +39,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, l
   };
   return (
     <div
-      className={`segmented${large ? ' segmented--large' : ''}`}
+      className={`segmented${large ? ' segmented--large' : ''}${tabs ? ' segmented--tabs' : ''}`}
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
@@ -45,7 +47,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, l
       <span
         className="segmented__thumb"
         aria-hidden="true"
-        style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
+        style={{ width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
       />
       {options.map((option) => (
         <button
@@ -360,7 +362,7 @@ const BANNER_ICON: Record<BannerTone, { icon: IconName; className: string }> = {
   warning: { icon: 'warning', className: 'icon--warning' },
   error: { icon: 'alert-circle', className: 'icon--critical' },
   success: { icon: 'check-circle', className: 'icon--good' },
-  demo: { icon: 'sparkles', className: 'icon--tint' },
+  demo: { icon: 'info', className: 'icon--tint' },
 };
 
 export function Banner({ tone = 'info', title, children, action }: { tone?: BannerTone; title?: string; children?: ReactNode; action?: ReactNode }) {

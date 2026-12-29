@@ -103,7 +103,7 @@ export function LogSheet({ route }: { route: LogRoute }) {
     >
       <div className="sheet-section">
         <div className="log-head">
-          <Avatar emoji={product.emoji} image={product.image} name={product.name} large />
+          <Avatar emoji={product.emoji} image={product.image} name={product.name} category={product.category} large />
           <div className="log-head__text">
             <div className="log-head__name">{product.name}</div>
             {product.brand ? <div className="log-head__meta">{product.brand}</div> : null}

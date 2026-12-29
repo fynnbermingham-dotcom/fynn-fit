@@ -4,43 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Fynn quick add</title>
+<title>Chapsels quick add</title>
 <!--
-  Quick add for the Fynn widget. The widget in the Claude app opens this page
-  in Safari. Safari cannot write into the Fynn Home Screen app's data, so this
+  Quick add for the Chapsels widget. The widget in the Claude app opens this page
+  in Safari. Safari cannot write into the Chapsels Home Screen app's data, so this
   page only copies a ready meal code (format meal/1, see docs/meal-import.md)
-  that henk pastes in Fynn: Today > From Claude > Paste meal code.
+  that henk pastes in Chapsels: Today > From Claude > Paste meal code.
   This page is excluded from the service worker's navigation fallback.
 -->
 <style>
-  :root { color-scheme: light dark; --bg:#f2f2f7; --surface:#fff; --text:#0b0b0f; --text-2:#5c5c63; --tint:#6a4ce2; --tint-text:#5a3dd0; --tint-soft:rgba(106,76,226,.12); --good:#1e7b34; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#000; --surface:#1c1c1e; --text:#f5f5f7; --text-2:#a1a1a6; --tint:#8b73f0; --tint-text:#a896ff; --tint-soft:rgba(139,115,240,.2); --good:#4cd964; } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.4 -apple-system, system-ui, sans-serif; padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 24px); }
-  h1 { font-size:34px; margin:8px 4px 4px; letter-spacing:-.5px; }
-  .sub { color:var(--text-2); margin:0 4px 20px; font-size:15px; }
-  .card { background:var(--surface); border-radius:16px; padding:16px; margin-bottom:12px; display:flex; align-items:center; gap:12px; }
-  .emoji { font-size:32px; width:44px; text-align:center; }
+  @font-face { font-family:Shrikhand; src:url(fonts/shrikhand.woff2) format("woff2"); }
+  @font-face { font-family:Archivo; font-weight:100 900; src:url(fonts/archivo.woff2) format("woff2"); }
+  :root { color-scheme: light dark; --bg:#a9dcc6; --grout:#98cfb8; --surface:#fffdf6; --text:#10302a; --text-2:#2f5a4e; --wall-2:#24503f; --good:#14532b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e3b31; --grout:#0a3028; --surface:#1b2422; --text:#fff3d8; --text-2:#bdd0c6; --wall-2:#b5d3c4; --good:#8be09a; } }
+  * { box-sizing: border-box; font-synthesis:none; }
+  body { margin:0; min-height:100vh; background-color:var(--bg); background-image:linear-gradient(var(--grout) 2px, transparent 2px), linear-gradient(90deg, var(--grout) 2px, transparent 2px); background-size:49px 49px; color:var(--text); font:17px/1.4 Archivo, -apple-system, system-ui, sans-serif; padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  h1 { font:400 34px/1.2 Shrikhand, Archivo, sans-serif; margin:8px 0 4px; }
+  .sub { color:var(--wall-2); margin:0 0 20px; font-size:15px; font-weight:600; }
+  .card { background:var(--surface); border-radius:8px; padding:12px 14px; margin-bottom:10px; display:flex; align-items:center; gap:12px; }
+  .emoji { font-size:32px; line-height:52px; width:52px; flex:none; text-align:center; background:#f4b81f; border-radius:5px; }
   .info { flex:1; min-width:0; }
-  .name { font-weight:600; }
-  .meta { color:var(--text-2); font-size:15px; }
-  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:10px 16px; background:var(--tint); color:#fff; min-width:92px; min-height:44px; }
-  button.done { background:var(--tint-soft); color:var(--tint-text); }
-  .steps { background:var(--surface); border-radius:16px; padding:16px 16px 16px 36px; margin-top:20px; color:var(--text-2); font-size:15px; }
+  .name { font-weight:700; }
+  .meta { color:var(--text-2); font-size:14px; }
+  button { font:inherit; font-weight:800; border:0; border-radius:8px; padding:10px 16px; background:#d4351f; color:#fff; min-width:92px; min-height:44px; box-shadow:0 4px 0 #94200f; }
+  button.done { background:#fff3d8; color:#10302a; box-shadow:0 4px 0 #c9b98f; }
+  .steps { background:var(--surface); border-radius:8px; padding:16px 16px 16px 36px; margin-top:20px; color:var(--text-2); font-size:15px; }
   .steps li { margin:4px 0; }
-  .ok { color:var(--good); font-weight:600; min-height:22px; margin:12px 4px 0; }
-  textarea { width:100%; height:120px; margin-top:12px; font:13px ui-monospace, monospace; border-radius:12px; padding:8px; display:none; }
+  .ok { color:var(--good); font-weight:700; min-height:22px; margin:12px 0 0; }
+  textarea { width:100%; height:120px; margin-top:12px; font:13px ui-monospace, monospace; border-radius:8px; padding:8px; display:none; }
 </style>
 </head>
 <body>
 <h1 id="title">Quick add</h1>
-<p class="sub" id="sub">Copy a code, then paste it in the Fynn app.</p>
+<p class="sub" id="sub">Copy a code, then paste it in the Chapsels app.</p>
 <div id="list"></div>
 <p class="ok" id="ok" role="status"></p>
 <textarea id="fallback" readonly aria-label="Meal code"></textarea>
 <ol class="steps">
   <li>Tap <strong>Copy</strong>.</li>
-  <li>Go to your Home Screen and open the <strong>Fynn</strong> app (not this page).</li>
+  <li>Go to your Home Screen and open the <strong>Chapsels</strong> app (not this page).</li>
   <li>Tap <strong>From Claude</strong> &gt; <strong>Paste meal code</strong>, check it and log it.</li>
 </ol>
 <script>
@@ -80,7 +82,7 @@ var key = new URLSearchParams(location.search).get("m");
 var meal = MEALS[key] || MEALS.snack;
 document.getElementById("title").textContent = meal.title;
 document.getElementById("sub").textContent = meal.sub;
-document.title = "Fynn · " + meal.title;
+document.title = "Chapsels · " + meal.title;
 var list = document.getElementById("list"), ok = document.getElementById("ok"), fb = document.getElementById("fallback");
 meal.options.forEach(function (o) {
   var card = document.createElement("div"); card.className = "card";
@@ -93,7 +95,7 @@ meal.options.forEach(function (o) {
   b.addEventListener("click", function () {
     var text = JSON.stringify(o.code, null, 1);
     list.querySelectorAll("button").forEach(function (x) { x.className = ""; x.textContent = "Copy"; });
-    function done() { b.className = "done"; b.textContent = "Copied"; ok.textContent = o.name + " copied. Now open the Fynn app and paste it."; fb.style.display = "none"; }
+    function done() { b.className = "done"; b.textContent = "Copied"; ok.textContent = o.name + " copied. Now open the Chapsels app and paste it."; fb.style.display = "none"; }
     function manual() { fb.value = text; fb.style.display = "block"; fb.focus(); fb.select(); ok.textContent = "Copy did not work. Select the code below and copy it."; }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, manual); else manual();
   });

@@ -9,16 +9,16 @@ import { navigate, useRouter, type Overlay, type TabId } from '@/state/router';
 import { useApp } from '@/state/store';
 import { DialogHost } from '@/ui/confirm';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
-import { Icon, type IconName } from '@/ui/Icon';
-import { Logo } from '@/ui/Logo';
+import { Icon } from '@/ui/Icon';
+import { Sign } from '@/ui/Logo';
 import { OverlayContext, type OverlayContextValue } from '@/ui/overlay';
 import { ToastHost } from '@/ui/Toast';
 
-const TAB_ITEMS: { id: TabId; label: string; icon: IconName }[] = [
-  { id: 'today', label: 'Today', icon: 'today' },
-  { id: 'insights', label: 'Insights', icon: 'insights' },
-  { id: 'foods', label: 'Foods', icon: 'foods' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
+const TAB_ITEMS: { id: TabId; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'insights', label: 'Insights' },
+  { id: 'foods', label: 'Foods' },
+  { id: 'settings', label: 'Settings' },
 ];
 
 function scrollActiveScreenToTop() {
@@ -41,8 +41,7 @@ function TabButton({ item, active }: { item: (typeof TAB_ITEMS)[number]; active:
         navigate.tab(item.id);
       }}
     >
-      <Icon name={item.icon} size={26} strokeWidth={active ? 2.3 : 1.9} />
-      <span>{item.label}</span>
+      {item.label}
     </button>
   );
 }
@@ -69,7 +68,8 @@ function TabBar() {
             navigate.push({ name: 'scan' });
           }}
         >
-          <Icon name="scan" size={28} strokeWidth={2.2} />
+          <Icon name="barcode" size={28} strokeWidth={2.2} />
+          Scan
         </button>
       </div>
       <TabButton item={third} active={tab === third.id} />
@@ -116,7 +116,7 @@ function OverlayView({ overlay, inert }: { overlay: Overlay; inert: boolean }) {
 function Boot({ message }: { message?: string }) {
   return (
     <div className="boot">
-      <Logo size={72} className="boot__logo" />
+      <Sign large />
       {message ? <p>{message}</p> : null}
     </div>
   );

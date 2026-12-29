@@ -1,8 +1,8 @@
 {
   "name": "fynn",
   "private": true,
-  "version": "1.3.0",
-  "description": "Fynn: a mobile-first PWA for tracking calories, nutrients and food spending.",
+  "version": "2.0.0",
+  "description": "Chapsels: a mobile-first PWA for tracking calories, nutrients and food spending.",
   "type": "module",
   "scripts": {
     "dev": "vite",

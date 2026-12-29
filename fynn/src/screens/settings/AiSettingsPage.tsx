@@ -144,7 +144,7 @@ export function AiSettingsPage() {
           <li>Paste it above and tap Save.</li>
         </ol>
         <p className="hint">
-          Barcode scanning and everything else in Fynn work without a key. The key is only needed to read labels and
+          Barcode scanning and everything else in Chapsels work without a key. The key is only needed to read labels and
           meal photos.
         </p>
       </section>
@@ -204,7 +204,7 @@ export function AiSettingsPage() {
       </Group>
 
       <p className="hint">
-        Privacy: photos you scan with AI are sent to Anthropic to be read and are not stored by Fynn. Barcode lookups send
+        Privacy: photos you scan with AI are sent to Anthropic to be read and are not stored by Chapsels. Barcode lookups send
         only the barcode number to Open Food Facts.
       </p>
     </Page>

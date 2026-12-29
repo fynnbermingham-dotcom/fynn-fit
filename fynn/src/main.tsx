@@ -24,6 +24,6 @@ createRoot(root).render(
 // interrupting for is a new version.
 registerServiceWorker({
   onUpdateReady(apply) {
-    toast('A new version of Fynn is ready.', { action: { label: 'Update', run: apply }, duration: 20000 });
+    toast('A new version of Chapsels is ready.', { action: { label: 'Update', run: apply }, duration: 20000 });
   },
 });

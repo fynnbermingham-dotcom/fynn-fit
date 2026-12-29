@@ -85,7 +85,7 @@ export function ProductDetail({ productId }: { productId: string }) {
       }
     >
       <div className="product-hero">
-        <Avatar emoji={product.emoji} image={product.image} name={product.name} large />
+        <Avatar emoji={product.emoji} image={product.image} name={product.name} category={product.category} large />
         <div className="product-hero__text">
           <h2 className="product-hero__name">{product.name}</h2>
           <div className="log-head__meta">{[product.brand, product.category].filter(Boolean).join(' · ') || SOURCE_LABELS[product.source]}</div>
