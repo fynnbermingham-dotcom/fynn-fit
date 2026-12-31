@@ -52,12 +52,14 @@ export function plannedWork(template: WorkoutTemplate, twoKSplitSec: number): Pl
   const zone = main?.step.target?.zone;
   if (!main || !zone) return undefined;
   const { fast, slow } = zonePace(twoKSplitSec, zone, main.step.target?.paceOffsetSec ?? 0);
+  // Easy rowing in parts counts as one long row.
+  const parts = isEasyZone(zone) ? main.rounds : 1;
   return {
     type: isEasyZone(zone) ? 'easy' : (zone as PlannedWork['type']),
     fast,
     slow,
-    pieces: main.rounds,
-    pieceSec: main.step.durationSec,
+    pieces: main.rounds / parts,
+    pieceSec: main.step.durationSec && main.step.durationSec * parts,
     pieceMeters: main.step.distanceM,
     // Light weeks, easy weeks and changes by the daily check say nothing about fitness.
     counts: template.plan.role !== 'readiness-easy' && template.plan.role !== 'easy' && !template.plan.light && !template.plan.byCheck,

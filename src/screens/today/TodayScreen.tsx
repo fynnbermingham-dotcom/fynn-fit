@@ -4,7 +4,7 @@ import { addDays, atTime, dateOfMs, formatDayLong, formatTimeRange, relativeDayL
 import { changesSinceTest, isHardFeel, judgeSession } from '@/domain/adapt';
 import { formatSplit } from '@/domain/paces';
 import { changeText, fridayBlock, latestTest, mainSetText, planDay, readinessFor, wantsNewTest, type DayChange } from '@/domain/plan';
-import type { Recommendation } from '@/domain/recommend';
+import { recommendDay, type Recommendation } from '@/domain/recommend';
 import type { ClassifiedEvent, ClubFeedback, CompletedSession, Feel, ISODate, ScheduledWorkout, WorkoutTemplate } from '@/domain/types';
 import { boardLines, mainPace } from '@/domain/workout';
 import { haptic } from '@/services/haptics';
@@ -428,6 +428,35 @@ function HomeErgChoice({ date }: { date: ISODate }) {
   );
 }
 
+/** Two easy hours on the erg in the evening instead of the normal Thursday, or back. A planned workout moves along. */
+function LongEveningChoice({ date, chosen, item }: { date: ISODate; chosen: boolean; item?: ScheduledWorkout }) {
+  const inputs = useRecommendInputs();
+  const choose = async () => {
+    haptic('tap');
+    const { setReadiness, rescheduleWorkout } = useApp.getState();
+    await setReadiness(date, { longEvening: !chosen });
+    if (!item) return;
+    const day = recommendDay(
+      {
+        ...inputs,
+        readiness: useApp.getState().readiness,
+        scheduled: inputs.scheduled.filter((other) => other.id !== item.id),
+        events: inputs.events.filter((event) => event.app?.scheduledId !== item.id && event.id !== item.calendar?.eventId),
+      },
+      date,
+    );
+    const minutes = day.plan.template?.durationMin ?? item.template.durationMin;
+    const startMs = day.primary?.startMs ?? atTime(date, chosen ? inputs.prefs.preferredMorningStart : inputs.prefs.preferredEveningStart);
+    await rescheduleWorkout(item.id, { startMs, endMs: startMs + minutes * 60_000, reminderMin: item.reminderMin });
+    toast(`Moved to ${formatTimeRange(startMs, startMs + minutes * 60_000)}.`, { tone: 'success' });
+  };
+  return (
+    <button type="button" className="btn btn--dark" onClick={() => void choose()}>
+      {chosen ? 'Back to the normal workout' : 'Evening free? Row 2 easy hours'}
+    </button>
+  );
+}
+
 function Day({ date }: { date: ISODate }) {
   const day = useDayRecommendations(date);
   const nowMs = useApp((state) => state.nowMs);
@@ -482,6 +511,7 @@ function Day({ date }: { date: ISODate }) {
         {wallNotes}
         {plan.change && item.template.plan?.role !== 'short' ? <ChangeNote change={plan.change} date={date} /> : null}
         {noClub ? <HomeErgChoice date={date} /> : null}
+        {plan.long && item.template.plan?.role !== 'short' ? <LongEveningChoice date={date} chosen={plan.long === 'chosen'} item={item} /> : null}
         {isToday ? <StartButton template={item.template} scheduledId={item.id} /> : null}
         <PlannedTime item={item} />
       </>
@@ -509,6 +539,7 @@ function Day({ date }: { date: ISODate }) {
       {wallNotes}
       {plan.change ? <ChangeNote change={plan.change} date={date} /> : null}
       {noClub ? <HomeErgChoice date={date} /> : null}
+      {plan.long && !existing.event ? <LongEveningChoice date={date} chosen={plan.long === 'chosen'} /> : null}
       {isToday ? <StartButton template={template} /> : null}
       {primary ? <PlanTime recommendation={primary} /> : null}
       {existing.event ? (
@@ -516,7 +547,7 @@ function Day({ date }: { date: ISODate }) {
           Already in your calendar: {existing.event.title}, {formatTimeRange(existing.event.startMs, existing.event.endMs)}.
         </p>
       ) : null}
-      {status === 'no-time' ? <p className="wall-note">Your calendar has no free 30 minutes left on this day.</p> : null}
+      {status === 'no-time' ? <p className="wall-note">Your calendar has no free {plan.long === 'chosen' ? '2 hours in the evening' : '30 minutes left'} on this day.</p> : null}
     </>
   );
 }

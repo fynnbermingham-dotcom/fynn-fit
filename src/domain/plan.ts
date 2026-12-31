@@ -306,6 +306,32 @@ export function easySession(minutes: 30 | 45 | 60, split = DEFAULT_TWO_K_SPLIT):
   );
 }
 
+/** Thursday evening, when there is time: two hours of easy rowing instead of the normal workout. */
+export function longEveningSession(split = DEFAULT_TWO_K_SPLIT): WorkoutTemplate {
+  return buildTemplate(
+    {
+      id: 'plan-easy-120',
+      title: 'Two-hour evening',
+      summary: '4 × 22′ zone 2, 3′ rest',
+      description:
+        'Endurance rowing. Eat something and drink enough before you start, and keep water next to the erg. Get off the erg between the parts. Stop when your back or shoulder hurts, or when you are too tired to row well.',
+      modality: 'erg',
+      intensity: 'easy',
+      focus: ['aerobic'],
+      muscleGroups: ['legs', 'back'],
+      blocks: [
+        { title: 'Warm-up', steps: [row(10, 'zone2', [18, 20], 'Easy row', 'warmup')] },
+        // In parts, because long rows without a break are hard on the back.
+        { title: 'Long easy erg', rounds: 4, restBetweenRoundsSec: 180, steps: [{ ...row(22, 'zone2', [18, 20], 'Zone 2 row'), cue: 'So easy that you can speak in full sentences.' }] },
+        { title: 'Cool-down', steps: [row(5, 'zone2', [18, 20], 'Easy row', 'cooldown'), timed('Stretching', 8 * 60, 'cooldown', 'Hips, back of the legs, calves and lower back. Calm, never into pain.')] },
+      ],
+      source: 'plan',
+      plan: { role: 'easy' },
+    },
+    split,
+  );
+}
+
 /** At home on a club day with less time: 45 minutes at the fast end of zone 2, or just above it. */
 export function briskSession(split = DEFAULT_TWO_K_SPLIT): WorkoutTemplate {
   return buildTemplate(
@@ -409,6 +435,7 @@ export function walkSession(): WorkoutTemplate {
 export function planSessionById(id: string, progression: Progression, split: number): WorkoutTemplate | undefined {
   if (id === 'plan-readiness-easy') return readinessEasySession(split);
   if (id === 'plan-brisk-45') return briskSession(split);
+  if (id === 'plan-easy-120') return longEveningSession(split);
   const easy = /^plan-easy-(30|45|60)$/.exec(id);
   if (easy) return easySession(Number(easy[1]) as 30 | 45 | 60, split);
   const match = /^plan-(quality|strength)-(winter|preseason|summer)-w([1-4])(?:-(legs|return|floor|body|db))?(-short)?$/.exec(id);
@@ -470,6 +497,8 @@ export interface DayPlan {
   twoKSplitSec: number;
   /** What recent rows and club sessions do to a hard erg or a strength day. */
   change?: DayChange;
+  /** The two-hour evening is possible on this day, or chosen. */
+  long?: 'offered' | 'chosen';
 }
 
 export interface DayChange extends Omit<QualityChange, 'kind'> {
@@ -802,6 +831,8 @@ function strengthVersion(inputs: PlanInputs, date: ISODate): Pick<StrengthToday,
 export function shortVersion(inputs: PlanInputs, plan: DayPlan): WorkoutTemplate | undefined {
   const { template, twoKSplitSec: split } = plan;
   if (template?.plan?.role === 'easy') return plan.role === 'club' ? undefined : easySession(30, split);
+  // Two hours or not at all: the normal Thursday is one tap away.
+  if (plan.long === 'chosen') return undefined;
   if (template?.plan?.role === 'strength-easy') {
     const ready = readinessFor(inputs.readiness, plan.date);
     return strengthEasySession(plan.season, plan.cycleWeek, inputs.progression, split, true, { sore: soreAreas(ready, 2), lighter: dayLoad(ready, 'strength') === 'lighter', gap: strengthLongAgo(inputs, plan.date), ...strengthVersion(inputs, plan.date) });
@@ -930,6 +961,14 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
     const sore = soreAreas(ready, 2);
     const longAgo = strengthLongAgo(inputs, date);
     const version = strengthVersion(inputs, date);
+    // Two hours only on a day without a reason to do less.
+    const race = [0, 1, 2, 3].some((offset) => inputs.raceDates?.has(addDays(date, offset)));
+    if (load === 'normal' && !sore.length && cycleWeek !== 4 && !race) base.long = ready?.longEvening ? 'chosen' : 'offered';
+    else if (ready?.longEvening) notes.push({ rule: 'readiness', tone: 'info', text: 'No two-hour evening today: this day should be lighter, so it is the normal Thursday.' });
+    if (base.long === 'chosen') {
+      base.template = longEveningSession(split);
+      return base;
+    }
     base.template = strengthEasySession(season, cycleWeek, inputs.progression, split, false, { sore, lighter: load === 'lighter', gap: longAgo, ...version });
     if (sore.length || load === 'lighter') base.template = byCheck(base.template);
     if (new Set(base.template.blocks.flatMap((block) => block.steps.flatMap((step) => step.exerciseId ?? []))).size < 2) base.template = readinessEasySession(split);
