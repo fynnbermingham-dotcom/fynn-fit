@@ -1,11 +1,11 @@
 /** The training week: what each day is for, and one button to put it in the calendar. */
 import { useEffect, useMemo } from 'react';
-import { addDays, dateOfMs, formatTime, formatWeekRange, parseISODate, startOfWeek, todayISO, weekdayName } from '@/domain/dates';
-import { planWeek, type DayPlan } from '@/domain/plan';
+import { addDays, dateOfMs, daysBetween, formatTime, formatWeekRange, parseISODate, startOfWeek, todayISO, weekdayName } from '@/domain/dates';
+import { fridayBlock, planWeek, type DayPlan } from '@/domain/plan';
 import { weekToSchedule } from '@/domain/recommend';
 import type { ISODate } from '@/domain/types';
 import { navigate } from '@/state/router';
-import { useClassifiedEvents, useCycle, useRecommendInputs } from '@/state/selectors';
+import { useClassifiedEvents, useRecommendInputs } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { useUi } from '@/state/ui';
 import { Icon } from '@/ui/Icon';
@@ -16,14 +16,15 @@ function DayRow({ plan }: { plan: DayPlan }) {
   const nowMs = useApp((state) => state.nowMs);
   const session = useApp((state) => state.sessions.find((item) => item.date === date));
   const planned = useApp((state) => state.scheduled.find((item) => item.date === date && item.status === 'planned'));
+  const noClub = plan.applied.includes('no-club');
   const event = useClassifiedEvents().find(
-    (item) => (item.kind === 'club' || (item.kind === 'fitness' && !item.fitness?.byApp)) && !item.allDay && dateOfMs(item.startMs) === date,
+    (item) => !(noClub && item.kind === 'club') && (item.kind === 'club' || (item.kind === 'fitness' && !item.fitness?.byApp)) && !item.allDay && dateOfMs(item.startMs) === date,
   );
   const setTodayDate = useUi((state) => state.setTodayDate);
   const today = todayISO(nowMs);
 
-  let kind = oarForRole(plan.role);
-  let title = plan.template?.title ?? (plan.role === 'club' ? 'Club rowing' : 'Rest');
+  let kind = plan.template ? oarForModality(plan.template.modality) : oarForRole(plan.role);
+  let title = plan.restToday ? 'Rest' : plan.template?.title ?? (plan.role === 'club' ? 'Club rowing' : 'Rest');
   let sub = '';
   if (session) {
     kind = oarForModality(session.modality);
@@ -41,7 +42,10 @@ function DayRow({ plan }: { plan: DayPlan }) {
     sub = date < today ? 'Not logged' : `${plan.template.durationMin} min, no time picked yet`;
   }
 
-  if (plan.change && !plan.change.kept && !session && date >= today) sub = `${sub.replace(', no time picked yet', '')}, ${plan.change.kind === 'light' ? 'lighter' : 'shorter'} than the plan`;
+  if (plan.change && !plan.change.kept && !session && date >= today) {
+    const how = plan.change.kind === 'easy' ? 'easy after a hard row' : `${plan.change.kind === 'light' ? 'lighter' : 'shorter'} than the plan`;
+    sub = `${sub.replace(', no time picked yet', '')}, ${how}`;
+  }
 
   return (
     <button
@@ -75,8 +79,9 @@ export function WeekScreen() {
   const inputs = useRecommendInputs();
   const thisMonday = startOfWeek(todayISO(nowMs));
   const monday: ISODate = stored ?? thisMonday;
-  const { cycleWeek } = useCycle(monday);
   const plans = useMemo(() => planWeek(inputs, monday), [inputs, monday]);
+  const cycleWeek = plans[0]?.cycleWeek ?? 1;
+  const block = fridayBlock(inputs, monday);
   const toPlan = useMemo(() => (monday >= thisMonday ? weekToSchedule(inputs, monday) : []), [inputs, monday, thisMonday]);
 
   useEffect(() => {
@@ -99,7 +104,7 @@ export function WeekScreen() {
             </div>
           </div>
           <p className="large-header__sub">
-            {cycleWeek === 4 ? 'Light week' : `Build week ${cycleWeek} of 3`}
+            {block?.easy ? `Easy week ${daysBetween(block.friday, monday) < 7 ? 1 : 2} of 2` : block ? 'Normal week' : cycleWeek === 4 ? 'Light week' : `Build week ${cycleWeek} of 3`}
             {monday !== thisMonday ? (
               <button type="button" className="link ml-3" onClick={() => setMonday(undefined)}>
                 Back to this week

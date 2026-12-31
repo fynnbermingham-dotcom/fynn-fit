@@ -9,8 +9,8 @@
  *
  * Pure functions: `plan.ts` applies them to a day, the store keeps the result.
  */
-import { addDays, daysBetween } from './dates';
-import { isPlausibleSplit, splitFromTime, wattsFromSplit, zonePace } from './paces';
+import { addDays, daysBetween, weekdayOf } from './dates';
+import { isEasyZone, isPlausibleSplit, splitFromTime, wattsFromSplit, zonePace } from './paces';
 import type {
   CompletedSession,
   ErgResult,
@@ -47,20 +47,20 @@ export function plannedWork(template: WorkoutTemplate, twoKSplitSec: number): Pl
   const pieces: { step: WorkoutStep; rounds: number }[] = template.blocks.flatMap((block) =>
     block.steps.filter((step) => step.kind === 'work' && step.target?.zone).map((step) => ({ step, rounds: block.rounds })),
   );
-  const easy = pieces.find((piece) => piece.step.target?.zone === 'zone2' && piece.rounds === 1);
+  const easy = pieces.find((piece) => piece.step.target?.zone && isEasyZone(piece.step.target.zone) && piece.rounds === 1);
   const main = easy ?? pieces[0];
   const zone = main?.step.target?.zone;
   if (!main || !zone) return undefined;
   const { fast, slow } = zonePace(twoKSplitSec, zone, main.step.target?.paceOffsetSec ?? 0);
   return {
-    type: zone === 'zone2' ? 'easy' : zone,
+    type: isEasyZone(zone) ? 'easy' : (zone as PlannedWork['type']),
     fast,
     slow,
     pieces: main.rounds,
     pieceSec: main.step.durationSec,
     pieceMeters: main.step.distanceM,
-    // Light weeks and a swap after a bad morning say nothing about fitness.
-    counts: template.plan.role !== 'readiness-easy' && !template.plan.light,
+    // Light weeks, easy weeks and changes by the daily check say nothing about fitness.
+    counts: template.plan.role !== 'readiness-easy' && template.plan.role !== 'easy' && !template.plan.light && !template.plan.byCheck,
     shortened: template.plan.change === 'shorter' || undefined,
   };
 }
@@ -199,12 +199,12 @@ export function findPattern(votes: readonly Vote[], today: ISODate, shift: numbe
 // The next hard erg
 // ---------------------------------------------------------------------------
 
-export type ChangeReason = { code: 'harder' | 'too-hard' | 'friday' | 'sunday'; date: ISODate } | { code: 'pattern' };
+export type ChangeReason = { code: 'harder' | 'too-hard' | 'friday' | 'sunday' | 'club'; date: ISODate } | { code: 'pattern' };
 
 export interface QualityChange {
   kind: 'shorter' | 'light';
   reasons: ChangeReason[];
-  /** Only club sessions caused it. At most two of these follow each other. */
+  /** Only club sessions caused it. */
   clubOnly: boolean;
 }
 
@@ -214,14 +214,16 @@ export interface QualityContext {
   hardSunday?: ISODate;
   votes: readonly Vote[];
   patternShorter: boolean;
-  /** How many hard ergs in a row, up to now, changed because of club sessions alone. */
-  clubChanges: number;
+  /** The hard erg before this one was already light because of a hard Sunday. */
+  lightBefore: boolean;
+  /** Rows before this day belong to the easy weeks and are left out. */
+  since?: ISODate;
 }
 
 /** What the last seven days mean for a hard erg on `date`. */
-export function qualityChange({ date, sessions, hardSunday, votes, patternShorter, clubChanges }: QualityContext): QualityChange | undefined {
+export function qualityChange({ date, sessions, hardSunday, votes, patternShorter, lightBefore, since }: QualityContext): QualityChange | undefined {
   const weekAgo = addDays(date, -7);
-  const recent = sessions.filter((session) => session.date >= weekAgo && session.date < date).sort((a, b) => b.startedAtMs - a.startedAtMs);
+  const recent = sessions.filter((session) => session.date >= weekAgo && (!since || session.date >= since) && session.date < date).sort((a, b) => b.startedAtMs - a.startedAtMs);
   const judged = recent.map((session) => ({ date: session.date, verdict: judgeSession(session)?.verdict }));
   const tooHard = judged.find((item) => item.verdict === 'too-hard');
   const harder = judged.find((item) => item.verdict === 'harder');
@@ -230,19 +232,20 @@ export function qualityChange({ date, sessions, hardSunday, votes, patternShorte
   const fitter = lastTwo.length === 2 && lastTwo.every((item) => item.vote > 0);
   const row: ChangeReason | undefined = tooHard ? { code: 'too-hard', date: tooHard.date } : harder && !fitter ? { code: 'harder', date: harder.date } : undefined;
   // Last week's club session on the same weekday as `date` belongs to the week before.
-  const club = recent.find((session) => session.date > weekAgo && session.modality === 'club' && isHardFeel(session.feel) && session.date !== hardSunday);
-  const clubAllowed = clubChanges < 2;
+  // A hard Friday has its own rule: two easy weeks, then a normal one (`fridayBlock` in plan.ts).
+  const club = recent.find((session) => session.date > weekAgo && weekdayOf(session.date) !== 5 && session.modality === 'club' && isHardFeel(session.feel) && session.date !== hardSunday);
 
-  if ((hardSunday || (club && row)) && (clubAllowed || row)) {
+  if (hardSunday && lightBefore && !row) return { kind: 'shorter', reasons: [{ code: 'sunday', date: hardSunday }], clubOnly: true };
+  if (hardSunday || (club && row)) {
     const reasons: ChangeReason[] = [];
     if (hardSunday) reasons.push({ code: 'sunday', date: hardSunday });
-    else if (club) reasons.push({ code: 'friday', date: club.date });
+    else if (club) reasons.push({ code: 'club', date: club.date });
     if (row) reasons.push(row);
     return { kind: 'light', reasons, clubOnly: !row };
   }
   if (row) return { kind: 'shorter', reasons: [row], clubOnly: false };
   if (patternShorter) return { kind: 'shorter', reasons: [{ code: 'pattern' }], clubOnly: false };
-  if (club && clubAllowed) return { kind: 'shorter', reasons: [{ code: 'friday', date: club.date }], clubOnly: true };
+  if (club) return { kind: 'shorter', reasons: [{ code: 'club', date: club.date }], clubOnly: true };
   return undefined;
 }
 
@@ -255,7 +258,7 @@ export function shortenWorkout(template: WorkoutTemplate, twoKSplitSec: number):
   let summary = template.summary;
   const blocks = template.blocks.map((block) => {
     const [step] = block.steps;
-    if (!step || step.kind !== 'work' || !step.target?.zone || step.target.zone === 'zone2') return block;
+    if (!step || step.kind !== 'work' || !step.target?.zone || isEasyZone(step.target.zone)) return block;
     if (step.target.zone === 'threshold' && step.durationSec) {
       const minutes = step.durationSec / 60;
       summary = summary.replace(`× ${minutes}′`, `× ${minutes - 1}′`);

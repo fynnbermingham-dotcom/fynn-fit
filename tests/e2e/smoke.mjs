@@ -1,7 +1,7 @@
 /**
  * End-to-end smoke test: runs the production build in an emulated iPhone and
  * walks through the main flows with the demo calendar: today's workout, the
- * morning check, the calendar, the timer, the log, the week, the charts, a new
+ * daily check, the calendar, the timer, the log, the week, the charts, a new
  * test result and the settings.
  *
  *   npm run build && npm run e2e
@@ -70,7 +70,7 @@ await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle' });
 
 await step('welcome with sample data', async () => {
   await page.getByRole('button', { name: 'Start with the demo calendar' }).click();
-  await page.getByRole('heading', { name: 'Today' }).waitFor();
+  await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Start rowing' }).waitFor();
   await page.waitForTimeout(500);
 });
@@ -87,14 +87,33 @@ await step('every day of the week on the rack', async () => {
   await page.getByRole('button', { name: 'Back to today' }).click();
 });
 
-await step('morning check changes the workout', async () => {
+await step('daily check changes the workout', async () => {
   const title = page.locator('.board__title').first();
   const normal = await title.innerText();
-  await page.getByRole('button', { name: 'Slept badly' }).click();
-  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Something’s off' }).click();
+  await page.getByRole('button', { name: 'Legs: very sore' }).click();
+  await page.getByRole('button', { name: 'Drank too little' }).click();
+  await page.screenshot({ path: `${OUT}/daily-check-open.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByText('Drank too little, very sore legs').waitFor();
   if ((await title.innerText()) === normal) throw new Error(`Still ${normal}`);
-  await page.getByRole('button', { name: 'Slept badly' }).click();
+  await page.screenshot({ path: `${OUT}/daily-check-done.png` });
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await page.getByRole('button', { name: 'All good' }).click();
   await title.filter({ hasText: normal }).waitFor();
+  await page.getByText('All good', { exact: true }).waitFor();
+});
+
+await step('no club rowing gives an erg at home', async () => {
+  await page.getByRole('button', { name: /^Friday/ }).click();
+  await page.getByRole('button', { name: /No club rowing/ }).click();
+  await page.locator('.board__title').filter({ hasText: 'Long easy erg' }).waitFor();
+  await page.screenshot({ path: `${OUT}/home-erg.png` });
+  await page.getByRole('button', { name: /^Shorter/ }).click();
+  await page.locator('.board__title').filter({ hasText: 'Steady erg' }).waitFor();
+  await page.getByRole('button', { name: 'Club rowing is on' }).click();
+  await page.locator('.board__title').filter({ hasText: 'Club rowing' }).waitFor();
+  await page.getByRole('button', { name: 'Back to today' }).click();
 });
 
 await step('put today in the calendar', async () => {
@@ -119,6 +138,9 @@ await step('out on the water', async () => {
   await top().getByRole('button', { name: 'Pause' }).click();
   await top().getByText('Paused', { exact: true }).waitFor();
   await top().getByRole('button', { name: 'Row on' }).click();
+  await top().getByRole('button', { name: /^Help/ }).click();
+  await page.screenshot({ path: `${OUT}/help.png` });
+  await top().getByRole('button', { name: 'Close' }).click();
 });
 
 await step('finish and log', async () => {
@@ -141,11 +163,12 @@ await step('finish and log', async () => {
 });
 
 await step('a harder row shortens the next Tuesday', async () => {
+  const tuesday = page.locator('.card').filter({ hasText: /4 × 8 min threshold/ });
   await page.getByText(/harder than planned today, so next Tuesday becomes 4 × 7 min threshold instead of 4 × 8 min threshold/).waitFor();
-  await page.getByRole('button', { name: 'Keep the original' }).click();
+  await tuesday.getByRole('button', { name: 'Keep the original' }).click();
   await page.getByText(/You kept the original workout/).waitFor();
-  await page.getByRole('button', { name: 'Use the shorter one' }).click();
-  await page.getByRole('button', { name: 'Keep the original' }).waitFor();
+  await tuesday.getByRole('button', { name: 'Use the shorter one' }).click();
+  await tuesday.getByRole('button', { name: 'Keep the original' }).waitFor();
 });
 
 await step('planned and rowed', async () => {
@@ -158,6 +181,11 @@ await step('planned and rowed', async () => {
 
 await step('strength workout step by step', async () => {
   await page.getByRole('button', { name: /^Thursday/ }).click();
+  // Tuesday was rowed harder than planned, so Thursday lost its strength.
+  await page.getByText(/so Thursday is easy rowing without strength/).waitFor();
+  await page.screenshot({ path: `${OUT}/no-strength.png` });
+  await page.getByRole('button', { name: 'Keep the original' }).click();
+  await page.locator('.board__title').filter({ hasText: 'Strength' }).waitFor();
   await page.locator('.board').first().click();
   await top().getByRole('button', { name: 'Start', exact: true }).click();
   await page.waitForTimeout(1500);
@@ -249,7 +277,36 @@ await step('google calendar settings', async () => {
 
 await step('today at night', async () => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.getByRole('heading', { name: /Today|Thursday/ }).waitFor();
+  await page.getByRole('heading', { name: /^(Today|Thursday)$/ }).waitFor();
+});
+
+await step('a hard Friday at the club makes four trainings easy', async () => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.clock.setSystemTime(new Date('2027-01-01T21:30:00+01:00'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByText('How hard was rowing today?').waitFor();
+  await page.getByRole('radio', { name: 'Hard', exact: true }).click();
+  await page.getByRole('button', { name: 'On the water' }).click();
+  await page.getByRole('button', { name: 'Intervals' }).click();
+  await page.getByRole('radio', { name: 'Well', exact: true }).click();
+  await page.screenshot({ path: `${OUT}/club-form.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('Your next 4 home trainings are easy rowing.').waitFor();
+  await page.getByText(/This is number 1/).waitFor();
+  await tab('Week');
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await page.waitForTimeout(400);
+});
+
+await step('ill until the symptoms are gone', async () => {
+  await tab('Today');
+  await page.getByRole('button', { name: 'Something’s off' }).click();
+  await page.getByRole('button', { name: /^Fever/ }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByText('You are ill').waitFor();
+  await page.screenshot({ path: `${OUT}/ill.png` });
+  await page.getByRole('button', { name: 'Symptoms are gone' }).click();
+  await page.getByText(/No training until 8 Jan/).waitFor();
 });
 
 await step('no errors in the page', async () => {

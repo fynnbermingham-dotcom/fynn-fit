@@ -5,16 +5,25 @@ a logbook for the erg and strength training, planned around club rowing and
 Google Calendar. (Dutch *hoes*: a cover, such as the one over a boat.)
 
 - **Today**, in the boathouse: the week as a rack of oars, the workout on the
-  board, one button to start, and a check for a bad morning.
+  board, one button to start, and a daily check of how you feel.
 - **The timer**, out on the water: the doors open and the session is a rowing
   course with the clock, the pace to hold and what comes next. It keeps time
   from timestamps, beeps, vibrates and keeps the screen on.
 - **Week**: a hard erg on Tuesday, strength and easy erg on Thursday, club
   rowing on Friday and Sunday, in 4-week cycles with paces from your 2k.
+- **The daily check**: one tap when all is good, or tap what is off (soreness,
+  sleep, stress, food, asthma, illness and more). The answers make the day
+  shorter, easy or a rest day, and being ill lasts until the symptoms are gone.
+  The answers and what they do are in `src/domain/readiness.ts`.
 - **It follows what you really rowed**: a log compares pace, length and feel
-  with the plan. A harder row, or hard club rowing, makes the next hard erg
-  shorter or lighter; three rows the same way move every pace by a second.
-  "Keep the original" undoes it. The rules are in `src/domain/adapt.ts`.
+  with the plan. Hard club rowing on Friday gives two easy weeks at home
+  without strength, then a normal week. Another hard row takes the strength out
+  of the next strength day; a harder row than planned or a hard Sunday makes the
+  next hard erg shorter or lighter; three rows the same way move every pace by a
+  second. "Keep the original" undoes it. The rules are in `src/domain/plan.ts`
+  and `src/domain/adapt.ts`.
+- **No club rowing** on a club day: 60 easy minutes on the erg at home, or 45 a
+  bit faster.
 - **Log**: sessions, charts, 2k tests and paces.
 - **Google Calendar**: finds free time, adds the planned workouts, and puts a
   weekly "log your rowing" reminder right after each club session. A demo

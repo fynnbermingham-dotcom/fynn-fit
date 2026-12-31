@@ -8,7 +8,7 @@ import { intensityFromFeel } from '@/domain/calories';
 import { atTime, dateOfMs, formatHHMM, isISODate, minutesOfDay, todayISO } from '@/domain/dates';
 import { formatSplit, isPlausibleSplit, splitFromTime, twoKSplitFromTest, wattsFromSplit, zonePace, formatPaceRange } from '@/domain/paces';
 import { planDay } from '@/domain/plan';
-import type { ErgResult, Feel, ISODate, Modality, PlanChange, StopReason, TestKind, WorkoutTemplate } from '@/domain/types';
+import type { ClubFeedback, ErgResult, Feel, ISODate, Modality, PlanChange, StopReason, TestKind, WorkoutTemplate } from '@/domain/types';
 import { formatRunPace, runPaceSecPerKm } from '@/domain/stats';
 import { haptic } from '@/services/haptics';
 import type { PlayerResult } from '@/state/player';
@@ -17,6 +17,8 @@ import { useRecommendInputs, useTrainingSplit, useTwoKSplit } from '@/state/sele
 import { useApp } from '@/state/store';
 import { toast } from '@/state/toast';
 import { FieldRow, Group, NumberField, Row, Segmented, Stepper, Switch } from '@/ui/controls';
+import { ClubFields } from '@/ui/club';
+import { cleanClub } from '@/ui/clubText';
 import { ChoicePicker, ClockField, FeelPicker, RpePicker } from '@/ui/fields';
 import { MODALITY_SHORT } from '@/ui/format';
 import { Icon } from '@/ui/Icon';
@@ -99,6 +101,7 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
   const [testMeters, setTestMeters] = useState<number | undefined>(existing?.test?.meters ?? (testKind === '2k' ? 2000 : undefined));
   const [runKm, setRunKm] = useState<number | undefined>(existing?.run?.meters ? existing.run.meters / 1000 : undefined);
   const [runTime, setRunTime] = useState<number | undefined>(existing?.run?.timeSec);
+  const [club, setClub] = useState<ClubFeedback>(existing?.club ?? {});
   const [busy, setBusy] = useState(false);
 
   const isRun = modality === 'run';
@@ -172,6 +175,7 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
           notes: notes.trim() || undefined,
           erg: testKind ? existing.erg : erg,
           run,
+          club: modality === 'club' ? cleanClub(club) : undefined,
         });
         toast(['Changes saved.', change ? changeToast(change) : ''].filter(Boolean).join(' '), { tone: 'success', duration: change ? 6000 : 3000 });
         navigate.back();
@@ -195,6 +199,7 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
         erg,
         run,
         test,
+        club: modality === 'club' ? cleanClub(club) : undefined,
         source: result ? 'timer' : 'manual',
       });
       haptic('success');
@@ -348,6 +353,7 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
           <div className="card__title">{rowAfterStrength ? 'How did the easy row feel?' : 'How did it feel?'}</div>
           <FeelPicker value={feel} onChange={setFeel} />
           <RpePicker value={rpe} onChange={setRpe} />
+          {modality === 'club' ? <ClubFields value={club} onChange={setClub} /> : null}
         </section>
 
         {testKind ? (

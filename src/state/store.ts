@@ -18,6 +18,7 @@ import type {
   CalendarEvent,
   CalendarInfo,
   CalendarSource,
+  ClubFeedback,
   CompletedSession,
   ErgResult,
   ExerciseResult,
@@ -85,6 +86,7 @@ export interface LogInput {
   run?: RunResult;
   exercises?: ExerciseResult[];
   test?: { kind: TestKind; timeSec: number; meters: number };
+  club?: ClubFeedback;
   source: CompletedSession['source'];
 }
 
@@ -144,7 +146,7 @@ interface AppState {
   /** Puts the plan's current workout in a planned session and in its calendar event. */
   replaceTemplate(id: string, template: WorkoutTemplate): Promise<void>;
   deleteSession(id: string): Promise<void>;
-  setReadiness(date: ISODate, change: Partial<Pick<Readiness, 'poorSleep' | 'ill' | 'asthma'>>): Promise<void>;
+  setReadiness(date: ISODate, change: Partial<Omit<Readiness, 'date' | 'updatedAt'>>): Promise<void>;
   addTest(input: { date: ISODate; kind: TestKind; timeSec: number; meters: number; sessionId?: string }): Promise<TestResult>;
   deleteTest(id: string): Promise<void>;
   loadSampleData(): Promise<void>;
@@ -621,6 +623,7 @@ export const useApp = create<AppState>()((set, get) => {
         run: input.run,
         exercises: input.exercises,
         test: input.test,
+        club: input.club,
         kcal: sessionKcal(input, prefs.athlete.weightKg),
         source: input.source,
         createdAt: nowIso(),

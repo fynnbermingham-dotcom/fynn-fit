@@ -1,7 +1,7 @@
 {
   "name": "fynn-fit",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Hoes!: a mobile-first PWA with a workout timer and logbook for erg and strength training, planned around Google Calendar.",
   "type": "module",
   "scripts": {

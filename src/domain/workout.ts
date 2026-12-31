@@ -3,7 +3,7 @@
  * and the flat list of steps the workout player walks through.
  */
 import { LADDERS, ladderLevel, topOfRange } from './exercises';
-import { formatClock, formatPaceRange, timeForDistance, ZONE_LABEL, zonePace } from './paces';
+import { formatClock, formatPaceRange, isEasyZone, timeForDistance, ZONE_LABEL, zonePace } from './paces';
 import type {
   Equipment,
   Focus,
@@ -313,7 +313,7 @@ export function boardLines(template: WorkoutTemplate): BoardLine[] {
 
 /** True for pieces faster than easy rowing. */
 export function isHardPiece(step: WorkoutStep): boolean {
-  return step.target?.zone !== undefined && step.target.zone !== 'zone2';
+  return step.target?.zone !== undefined && !isEasyZone(step.target.zone);
 }
 
 /** The pace of the main set, such as "2:08 to 2:11", or of the easy row when there is no hard set. */

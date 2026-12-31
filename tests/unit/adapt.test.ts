@@ -152,18 +152,85 @@ describe('the next Tuesday', () => {
   });
 
   it('counts hard club rowing on Friday and Sunday', () => {
-    expect(summary([club('2026-12-18', 'hard')])).toBe('4 × 7′ threshold, 2′ rest');
+    expect(summary([club('2026-12-18', 'hard')])).toBe('40′ zone 2, rate 18–20');
     expect(summary([club('2026-12-18', 'moderate')])).toBe('4 × 8′ threshold, 2′ rest');
     expect(summary([club('2026-12-20', 'hard')])).toContain('25′ zone 2');
-    expect(summary([club('2026-12-18', 'hard'), harder('2026-12-17')])).toContain('25′ zone 2');
   });
 
-  it('lets club rowing alone change two hard Tuesdays in a row at most', () => {
+  it('makes Tuesday only shorter when the hard erg before it was light already', () => {
     const sundays = [club('2026-12-13', 'hard'), club('2026-12-20', 'hard'), club('2026-12-27', 'hard')];
     expect(summary(sundays, '2026-12-15')).toContain('25′ zone 2');
-    expect(summary(sundays, '2026-12-22')).toContain('25′ zone 2');
-    expect(summary(sundays, '2026-12-29')).toBe('3 × 10′ threshold, 2′ rest');
+    expect(summary(sundays, '2026-12-22')).toBe('4 × 7′ threshold, 2′ rest');
+    expect(summary(sundays, '2026-12-29')).toContain('25′ zone 2');
     expect(summary([...sundays, harder('2026-12-24')], '2026-12-29')).toContain('25′ zone 2');
+  });
+
+  describe('after a hard row', () => {
+    const role = (sessions: CompletedSession[], date: string, extra: Partial<PlanInputs> = {}) => planDay(inputs(sessions, extra), date).template?.plan?.role;
+    const days = ['2026-12-22', '2026-12-24', '2026-12-29', '2026-12-31', '2027-01-05', '2027-01-07', '2027-01-12', '2027-01-14'];
+
+    it('makes four home trainings easy after a hard Friday, then keeps one normal week', () => {
+      const once = [club('2026-12-18', 'hard')];
+      expect(days.map((day) => role(once, day))).toEqual(['easy', 'easy', 'easy', 'easy', 'quality', 'strength-easy', 'quality', 'strength-easy']);
+      const always = ['2026-12-18', '2026-12-25', '2027-01-01', '2027-01-08'].map((day) => club(day, 'hard'));
+      expect(days.map((day) => role(always, day))).toEqual(['easy', 'easy', 'easy', 'easy', 'quality', 'strength-easy', 'easy', 'easy']);
+      expect(planDay(inputs(always), '2027-01-05').change).toBeUndefined();
+    });
+
+    it('says which easy training it is, and puts the original back when asked', () => {
+      const plan = planDay(inputs([club('2026-12-18', 'hard')]), '2026-12-31');
+      expect(plan.change && changeText(plan.change, plan.date, '2026-12-31')).toBe('Club rowing on Friday 18 Dec was hard, so the next 4 home trainings are easy rowing. This is number 4.');
+      const kept = { ...prefs, adapt: { changes: [], keep: ['2026-12-31'] } };
+      expect(role([club('2026-12-18', 'hard')], '2026-12-31', { prefs: kept })).toBe('strength-easy');
+    });
+
+    it('drops the next strength training after any other hard row', () => {
+      const threshold: PlannedWork = { type: 'threshold', fast: SPLIT + 10, slow: SPLIT + 13, pieces: 4, pieceSec: 480, counts: true };
+      const tuesday = (hardSplitSec: number, feel: Feel) => session('2026-12-22', { plan: threshold, erg: { hardSplitSec, piecesDone: 4 }, feel });
+      expect(role([tuesday(SPLIT + 11, 'hard')], '2026-12-24')).toBe('strength-easy');
+      expect(role([tuesday(SPLIT + 4, 'hard')], '2026-12-24')).toBe('easy');
+      expect(role([tuesday(SPLIT + 11, 'race')], '2026-12-24')).toBe('easy');
+      expect(role([club('2026-12-20', 'hard')], '2026-12-24')).toBe('easy');
+      expect(role([club('2026-12-20', 'hard')], '2026-12-31')).toBe('strength-easy');
+      expect(role([harder('2026-12-17', { feel: 'hard' })], '2026-12-24')).toBe('easy');
+      expect(role([harder('2026-12-17')], '2026-12-24')).toBe('strength-easy');
+    });
+
+    it('never lets a hard Sunday take the strength out of two weeks in a row', () => {
+      const sundays = ['2026-12-20', '2026-12-27', '2027-01-03', '2027-01-10'].map((day) => club(day, 'hard'));
+      expect(['2026-12-24', '2026-12-31', '2027-01-07', '2027-01-14'].map((day) => role(sundays, day))).toEqual(['easy', 'strength-easy', 'easy', 'strength-easy']);
+    });
+
+    it('keeps the normal week normal', () => {
+      const sessions = [club('2026-12-18', 'hard'), club('2027-01-01', 'hard'), club('2027-01-03', 'hard'), harder('2026-12-31', { feel: 'hard' })];
+      expect(role(sessions, '2027-01-07')).toBe('strength-easy');
+      expect(summary(sessions.filter((item) => item.date !== '2027-01-03'), '2027-01-05')).toBe('3 × 8′ threshold, 2′ rest');
+      // The calendar says light week 4 here; after two easy weeks that is skipped.
+      expect(planDay(inputs(sessions), '2027-01-05').cycleWeek).toBe(1);
+      const strengthAfterHarderTuesday = [...sessions, session('2027-01-05', { plan: { type: 'threshold', fast: SPLIT + 10, slow: SPLIT + 13, pieces: 3, pieceSec: 480, counts: true }, erg: { hardSplitSec: SPLIT + 4, piecesDone: 3 }, feel: 'hard' })];
+      expect(role(strengthAfterHarderTuesday, '2027-01-07')).toBe('easy');
+    });
+
+    it('moves a normal week on when nothing was done in it', () => {
+      const always = ['2026-12-18', '2027-01-08'].map((day) => club(day, 'hard'));
+      expect(role(always, '2027-01-12', { today: '2027-01-11' })).toBe('quality');
+      expect(role([...always, session('2027-01-07', { planRole: 'strength-easy' })], '2027-01-12', { today: '2027-01-11' })).toBe('easy');
+    });
+
+    it('starts strength with fewer rounds after more than three weeks without', () => {
+      const old = session('2026-12-01', { modality: 'calisthenics', planRole: 'strength-easy' });
+      expect(summary([old], '2026-12-24')).toBe('2 rounds of strength, then 25′ zone 2');
+      expect(summary([{ ...old, date: '2026-12-03' }], '2026-12-24')).toBe('3 rounds of strength, then 25′ zone 2');
+    });
+
+    it('updates strength that was already planned', () => {
+      const item = { date: '2026-12-24', template: strengthEasySession('winter', 2, {}) };
+      const easyRow = updatedTemplate(inputs([club('2026-12-18', 'hard')]), item);
+      expect(easyRow?.id).toBe('plan-easy-45');
+      expect(updatedTemplate(inputs([]), { ...item, template: easyRow ?? item.template })?.plan?.role).toBe('strength-easy');
+      // Moved to another day on purpose: left alone.
+      expect(updatedTemplate(inputs([]), { date: '2026-12-22', template: item.template })).toBeUndefined();
+    });
   });
 
   it('leaves the light week alone', () => {
@@ -173,7 +240,6 @@ describe('the next Tuesday', () => {
   it('stops cutting after two strong rows', () => {
     const strong = [harder('2026-12-17', { feel: 'easy' }), harder('2026-12-16', { feel: 'easy' })];
     expect(summary(strong)).toBe('4 × 8′ threshold, 2′ rest');
-    expect(summary([...strong, club('2026-12-18', 'hard')])).toBe('4 × 7′ threshold, 2′ rest');
     // Also when those rows just made the paces faster.
     const faster = { ...prefs, adapt: { changes: [{ id: 'c', at: '2026-12-17T09:00:00.000Z', date: '2026-12-17', pace: -1 as const, shorter: false }], keep: [] } };
     expect(summary(strong, '2026-12-22', { prefs: faster })).toBe('4 × 8′ threshold, 2′ rest');

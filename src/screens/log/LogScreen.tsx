@@ -10,6 +10,7 @@ import { useTwoKSplit } from '@/state/selectors';
 import { useApp } from '@/state/store';
 import { toast } from '@/state/toast';
 import { useUi } from '@/state/ui';
+import { CLUB_PARTS, CLUB_WENT } from '@/ui/clubText';
 import { confirmDialog } from '@/ui/confirm';
 import { Empty, Group, Row, Segmented } from '@/ui/controls';
 import { Digits } from '@/ui/Digits';
@@ -157,6 +158,10 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
         <Row label="Duration" value={formatMinutes(session.durationMin)} />
         {session.feel && !session.plan ? <Row label="Felt" value={FEEL_LABEL[session.feel]} /> : null}
         {session.rpe ? <Row label="Effort" value={`${session.rpe}/10`} /> : null}
+        {session.club?.parts?.length ? (
+          <Row label="Did" value={CLUB_PARTS.filter((part) => session.club?.parts?.includes(part.value)).map((part) => part.label).join(', ')} />
+        ) : null}
+        {session.club?.went ? <Row label="Went" value={CLUB_WENT.find((item) => item.value === session.club?.went)?.label} /> : null}
         <Row label="Energy" value={`about ${session.kcal} kcal`} />
       </Group>
 

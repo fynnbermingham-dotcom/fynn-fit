@@ -10,8 +10,8 @@
  *
  * `planDay` applies the plan's rules to one day and says what to do and why.
  */
-import { changesSinceTest, findPattern, isHardFeel, paceShift, qualityChange, shortenWorkout, votesFor, type ChangeReason, type QualityChange } from './adapt';
-import { addDays, daysBetween, parseISODate, startOfWeek, weekdayName, weekdayOf } from './dates';
+import { changesSinceTest, findPattern, isHardFeel, judgeSession, paceShift, qualityChange, shortenWorkout, votesFor, type ChangeReason, type QualityChange } from './adapt';
+import { addDays, daysBetween, formatDayMonth, parseISODate, startOfWeek, weekdayName, weekdayOf } from './dates';
 import { DEFAULT_TWO_K_SPLIT } from './workout';
 import {
   buildTemplate,
@@ -26,6 +26,7 @@ import {
   type BlockDef,
   type TemplateDef,
 } from './workout';
+import { areaText, dayLoad, healthOn, LOADS, readinessFor, soreAreas, type DayLoad, type Health } from './readiness';
 import type {
   CompletedSession,
   CycleWeek,
@@ -34,6 +35,8 @@ import type {
   Readiness,
   ScheduledWorkout,
   Season,
+  PlanRole,
+  SoreArea,
   TestResult,
   UserFitnessPreferences,
   Weekday,
@@ -220,6 +223,13 @@ export function shortQualitySession(season: Season, split = DEFAULT_TWO_K_SPLIT)
   );
 }
 
+/** What the daily check changes on a strength day. */
+export interface StrengthToday {
+  /** Very sore: the exercises that load these parts are left out. */
+  sore?: readonly SoreArea[];
+  lighter?: boolean;
+}
+
 /** Thursday: strength circuit, then easy erg. */
 export function strengthEasySession(
   season: Season,
@@ -227,16 +237,22 @@ export function strengthEasySession(
   progression: Progression,
   split = DEFAULT_TWO_K_SPLIT,
   short = false,
+  { sore = [], lighter = false }: StrengthToday = {},
 ): WorkoutTemplate {
   const light = week === 4;
-  const rounds = short || light ? 2 : season === 'summer' ? 2 : 3;
-  const finisherRounds = short || light ? 1 : 2;
+  const fewer = short || light || lighter;
+  const rounds = fewer ? 2 : season === 'summer' ? 2 : 3;
+  const finisherRounds = fewer ? 1 : 2;
   const easyMinutes = short ? 12 : 25;
+  const skip = new Set(sore.flatMap((area) => LOADS[area]));
+  const steps = (ids: string[]) => ids.filter((id) => !skip.has(id)).map((id) => ladderStep(id, progression));
+  const circuit = steps(['push', 'row', 'split-squat', 'hinge']);
+  const finisher = steps(['pull-apart', 'side-plank']);
   return buildTemplate(
     {
-      id: `plan-strength-${season}-w${week}${short ? '-short' : ''}`,
+      id: `plan-strength-${season}-w${week}${lighter ? '-lighter' : ''}${sore.map((area) => `-no-${area}`).join('')}${short ? '-short' : ''}`,
       title: short ? 'Short strength + easy erg' : 'Strength + easy erg',
-      summary: `${rounds} rounds of strength, then ${easyMinutes}′ zone 2`,
+      summary: `${circuit.length ? rounds : finisherRounds} ${circuit.length || finisherRounds > 1 ? 'rounds' : 'round'} of strength, then ${easyMinutes}′ zone 2`,
       description:
         'Stop each set 2 to 3 reps before failure.',
       modality: 'calisthenics',
@@ -246,22 +262,52 @@ export function strengthEasySession(
       muscleGroups: ['chest', 'back', 'shoulders', 'legs', 'glutes', 'core'],
       equipment: ['mat', 'bands', 'chair'],
       blocks: [
-        {
-          title: 'Strength circuit',
-          rounds,
-          restBetweenRoundsSec: 60,
-          steps: [ladderStep('push', progression), ladderStep('row', progression), ladderStep('split-squat', progression), ladderStep('hinge', progression)],
-        },
-        {
-          title: 'Shoulders and core',
-          rounds: finisherRounds,
-          restBetweenRoundsSec: 30,
-          steps: [ladderStep('pull-apart', progression), ladderStep('side-plank', progression)],
-        },
+        ...(circuit.length ? [{ title: 'Strength circuit', rounds, restBetweenRoundsSec: 60, steps: circuit }] : []),
+        ...(finisher.length ? [{ title: 'Shoulders and core', rounds: finisherRounds, restBetweenRoundsSec: 30, steps: finisher }] : []),
         { title: 'Easy erg', steps: [row(easyMinutes, 'zone2', [18, 20], 'Zone 2 row')] },
       ],
       source: 'plan',
       plan: { role: short ? 'short' : 'strength-easy', season, cycleWeek: week, light },
+    },
+    split,
+  );
+}
+
+/** Easy endurance rowing: after hard rows, and at home when there is no club rowing. */
+export function easySession(minutes: 30 | 45 | 60, split = DEFAULT_TWO_K_SPLIT): WorkoutTemplate {
+  return buildTemplate(
+    {
+      id: `plan-easy-${minutes}`,
+      title: minutes === 60 ? 'Long easy erg' : 'Easy erg',
+      summary: `${minutes - 5}′ zone 2, rate 18–20`,
+      description: 'Endurance rowing. Keep it so easy that you can speak in full sentences.',
+      modality: 'erg',
+      intensity: 'easy',
+      focus: ['aerobic'],
+      muscleGroups: ['legs', 'back'],
+      blocks: [{ title: 'Easy row', steps: [row(minutes - 5, 'zone2', [18, 20], 'Zone 2 row')] }, coolDown(5)],
+      source: 'plan',
+      plan: { role: 'easy' },
+    },
+    split,
+  );
+}
+
+/** At home on a club day with less time: 45 minutes at the fast end of zone 2, or just above it. */
+export function briskSession(split = DEFAULT_TWO_K_SPLIT): WorkoutTemplate {
+  return buildTemplate(
+    {
+      id: 'plan-brisk-45',
+      title: 'Steady erg',
+      summary: '40′ steady, rate 20–22',
+      description: 'Shorter than the long easy row and a little faster: the fast end of zone 2. Talking still works, in short sentences.',
+      modality: 'erg',
+      intensity: 'easy',
+      focus: ['aerobic'],
+      muscleGroups: ['legs', 'back'],
+      blocks: [{ title: 'Steady row', steps: [row(40, 'steady', [20, 22], 'Steady row')] }, coolDown(5)],
+      source: 'plan',
+      plan: { role: 'easy' },
     },
     split,
   );
@@ -349,6 +395,9 @@ export function walkSession(): WorkoutTemplate {
 /** Builds a plan session again from its id, for sessions logged before the plan was stored with them. */
 export function planSessionById(id: string, progression: Progression, split: number): WorkoutTemplate | undefined {
   if (id === 'plan-readiness-easy') return readinessEasySession(split);
+  if (id === 'plan-brisk-45') return briskSession(split);
+  const easy = /^plan-easy-(30|45|60)$/.exec(id);
+  if (easy) return easySession(Number(easy[1]) as 30 | 45 | 60, split);
   const match = /^plan-(quality|strength)-(winter|preseason|summer)-w([1-4])(-short)?$/.exec(id);
   if (match) {
     const season = match[2] as Season;
@@ -374,6 +423,9 @@ export type RuleId =
   | 'ill'
   | 'missed-quality'
   | 'hard-sunday'
+  | 'hard-friday'
+  | 'hard-row'
+  | 'no-club'
   | 'adapted'
   | 'asthma-warmup'
   | 'evening-meal'
@@ -396,16 +448,21 @@ export interface DayPlan {
   template?: WorkoutTemplate;
   /** Something easy that is fine to add (walk on Monday). */
   optional?: WorkoutTemplate;
+  /** The daily check says: no training today. */
+  restToday?: boolean;
   notes: PlanNote[];
   /** Rules that changed the session. */
   applied: RuleId[];
   /** The split behind the paces. */
   twoKSplitSec: number;
-  /** What recent rows and club sessions do to a hard erg. */
+  /** What recent rows and club sessions do to a hard erg or a strength day. */
   change?: DayChange;
 }
 
-export interface DayChange extends QualityChange {
+export interface DayChange extends Omit<QualityChange, 'kind'> {
+  kind: QualityChange['kind'] | 'easy';
+  /** Which of the easy trainings after a hard Friday this is. */
+  easyNumber?: number;
   /** The person chose the original workout. */
   kept: boolean;
   original: WorkoutTemplate;
@@ -418,6 +475,8 @@ export interface PlanInputs {
   tests: readonly TestResult[];
   readiness: readonly Readiness[];
   progression: Progression;
+  /** Known in the app; without it every week counts as done. */
+  today?: ISODate;
   /** Club events in the calendar that look like a race, by date. */
   raceDates?: ReadonlySet<ISODate>;
 }
@@ -431,15 +490,9 @@ export function roleForDay(prefs: UserFitnessPreferences, weekday: Weekday): Day
   return 'rest';
 }
 
-export function readinessFor(readiness: readonly Readiness[], date: ISODate): Readiness | undefined {
-  return readiness.find((entry) => entry.date === date);
-}
+export { readinessFor };
 
-export function isPoorReadiness(entry: Readiness | undefined): boolean {
-  return Boolean(entry && (entry.poorSleep || entry.ill || entry.asthma));
-}
-
-const QUALITY_ROLES = new Set(['quality', 'test', 'readiness-easy', 'short']);
+const QUALITY_ROLES = new Set(['quality', 'test', 'readiness-easy', 'easy', 'short']);
 
 /** The quality day of the week that contains `date`. */
 export function qualityDateOfWeek(prefs: UserFitnessPreferences, date: ISODate): ISODate {
@@ -472,25 +525,141 @@ export function hardSundayBefore(inputs: PlanInputs, date: ISODate): ISODate | u
   return inputs.sessions.some((session) => session.date === sunday && isHardFeel(session.feel)) ? sunday : undefined;
 }
 
+// --- After a hard row ---------------------------------------------------------
+
+const FRIDAY = 5;
+/** The easy trainings at home after a hard Friday: Tuesday and Thursday, for two weeks. */
+export const EASY_TRAININGS = 4;
+const EASY_DAYS = 14;
+
+const isHardClub = (session: CompletedSession) => session.modality === 'club' && isHardFeel(session.feel);
+
+export interface FridayBlock {
+  friday: ISODate;
+  /** In the easy weeks; otherwise `date` is in the normal week after them. */
+  easy: boolean;
+  /** First day after the easy weeks. */
+  normalFrom: ISODate;
+}
+
+const NORMAL_ROLES = new Set<PlanRole>(['quality', 'strength-easy', 'test', 'short']);
+
+/**
+ * The hard Friday whose two easy weeks, or the normal week after them, hold
+ * `date`. Hard Fridays in those three weeks start nothing. A normal week in
+ * which nothing was done, for example through illness, moves on a week.
+ */
+export function fridayBlock(inputs: Pick<PlanInputs, 'sessions' | 'today'>, date: ISODate): FridayBlock | undefined {
+  const { sessions, today } = inputs;
+  const fridays = [...new Set(sessions.filter((session) => session.date < date && weekdayOf(session.date) === FRIDAY && isHardClub(session)).map((session) => session.date))].sort();
+  const doneIn = (from: ISODate) => sessions.some((session) => session.date >= from && session.date < addDays(from, 7) && session.planRole !== undefined && NORMAL_ROLES.has(session.planRole));
+  let start: ISODate | undefined;
+  let normalFrom = '';
+  /** Moves the normal week on until it was used, or until `until`. */
+  const settle = (until: ISODate) => {
+    while (today && addDays(normalFrom, 7) <= today && addDays(normalFrom, 7) <= until && !doneIn(normalFrom)) normalFrom = addDays(normalFrom, 7);
+  };
+  for (const friday of fridays) {
+    if (start) settle(friday);
+    if (start && friday < addDays(normalFrom, 7)) continue;
+    start = friday;
+    normalFrom = addDays(friday, EASY_DAYS);
+  }
+  if (!start) return undefined;
+  settle(date);
+  return date < addDays(normalFrom, 7) ? { friday: start, easy: daysBetween(start, date) < EASY_DAYS, normalFrom } : undefined;
+}
+
+/** The build week for a date: by the calendar, but the normal week after two easy ones is never the light week. */
+export function cycleWeekOn(inputs: PlanInputs, date: ISODate): CycleWeek {
+  const byCalendar = cycleWeekFor(date, inputs.prefs.plan.cycleStart);
+  const block = fridayBlock(inputs, date);
+  if (!block || block.easy) return byCalendar;
+  const last = inputs.sessions
+    .filter((session) => session.date < block.normalFrom && session.planRole === 'quality')
+    .sort((a, b) => b.startedAtMs - a.startedAtMs)
+    .map((session) => Number(/-w([1-3])/.exec(session.templateId ?? '')?.[1]))
+    .find((week) => week > 0);
+  if (last) return ((last % 3) + 1) as CycleWeek;
+  return byCalendar === 4 ? 1 : byCalendar;
+}
+
+const isHomeRole = (role: DayRole) => role === 'quality' || role === 'strength-easy';
+
+/** A hard row of one's own: an easy row that felt hard, or a hard erg that came out harder than planned. */
+function isHardRow(session: CompletedSession): boolean {
+  if (session.demo) return false;
+  const verdict = judgeSession(session)?.verdict;
+  if (session.plan) return verdict === 'too-hard' || (session.plan.type !== 'easy' && verdict === 'harder');
+  // The feel of an unplanned strength session is not about rowing, and a test is planned to be all out.
+  return session.modality === 'erg' && !session.test && isHardFeel(session.feel);
+}
+
+/** The hard row since the last strength day that turns this strength day into an easy row. */
+export function hardRowBefore(inputs: PlanInputs, date: ISODate): ChangeReason | undefined {
+  const recent = inputs.sessions.filter((session) => session.date >= addDays(date, -7) && session.date < date).sort((a, b) => b.startedAtMs - a.startedAtMs);
+  const reasonFor = (session: CompletedSession): ChangeReason =>
+    isHardClub(session) ? { code: 'club', date: session.date } : { code: judgeSession(session)?.verdict === 'harder' ? 'harder' : 'too-hard', date: session.date };
+  const tuesday = recent.find((session) => session.date >= startOfWeek(date) && isHardRow(session));
+  if (tuesday) return reasonFor(tuesday);
+  // The normal week after two easy ones keeps its strength, also after a hard Sunday.
+  if (fridayBlock(inputs, date)) return undefined;
+  // Fridays have their own two easy weeks.
+  const other = recent.find((session) => isHardRow(session) || (isHardClub(session) && weekdayOf(session.date) !== FRIDAY && session.date > addDays(date, -7)));
+  // Never two strength trainings in a row.
+  return other && !easyChangeOn(inputs, addDays(date, -7)) ? reasonFor(other) : undefined;
+}
+
+interface EasyChange {
+  reasons: ChangeReason[];
+  clubOnly: boolean;
+  easyNumber?: number;
+}
+
+/** Each day looks back at the weeks before it, so days are worked out once. */
+const easyChanges = new WeakMap<PlanInputs, Map<ISODate, EasyChange | undefined>>();
+
+/** Why a planned hard erg or strength day becomes an easy row. */
+export function easyChangeOn(inputs: PlanInputs, date: ISODate): EasyChange | undefined {
+  const known = easyChanges.get(inputs) ?? new Map<ISODate, EasyChange | undefined>();
+  easyChanges.set(inputs, known);
+  if (!known.has(date)) known.set(date, findEasyChange(inputs, date));
+  return known.get(date);
+}
+
+function findEasyChange(inputs: PlanInputs, date: ISODate): EasyChange | undefined {
+  const role = roleForDay(inputs.prefs, weekdayOf(date));
+  if (!isHomeRole(role)) return undefined;
+  const block = fridayBlock(inputs, date);
+  if (block?.easy) {
+    let easyNumber = 0;
+    for (let day = addDays(block.friday, 1); day <= date; day = addDays(day, 1)) if (isHomeRole(roleForDay(inputs.prefs, weekdayOf(day)))) easyNumber += 1;
+    return { reasons: [{ code: 'friday', date: block.friday }], clubOnly: true, easyNumber };
+  }
+  if (role !== 'strength-easy') return undefined;
+  const reason = hardRowBefore(inputs, date);
+  return reason ? { reasons: [reason], clubOnly: reason.code === 'club' } : undefined;
+}
+
 /** What the plan puts on a quality day before recent rows are looked at. */
 function qualityKind(inputs: PlanInputs, date: ISODate): 'test' | 'light' | 'hard' {
   const sinceTest = weeksSinceTest(inputs.tests, date);
-  const light = cycleWeekFor(date, inputs.prefs.plan.cycleStart) === 4;
-  if (sinceTest !== undefined && ((sinceTest >= 8 && light && !hardSundayBefore(inputs, date)) || sinceTest >= 11)) return 'test';
+  const light = cycleWeekOn(inputs, date) === 4;
+  // The first normal week after two easy ones is a good moment too.
+  const fresh = light || fridayBlock(inputs, date)?.easy === false;
+  if (sinceTest !== undefined && !hardSundayBefore(inputs, date) && ((sinceTest >= 8 && fresh) || sinceTest >= 11)) return 'test';
   return light ? 'light' : 'hard';
 }
 
 /** What recent rows and club sessions do to the hard erg on `date`, if there is one. */
 export function qualityChangeOn(inputs: PlanInputs, date: ISODate): (QualityChange & { kept: boolean }) | undefined {
   const { prefs, sessions } = inputs;
-  if (weekdayOf(date) !== prefs.plan.qualityDay || qualityKind(inputs, date) !== 'hard' || isPoorReadiness(readinessFor(inputs.readiness, date))) return undefined;
-  // Every fourth week is light, so this looks back three weeks at most.
-  let clubChanges = 0;
-  for (let day = addDays(date, -7); clubChanges < 2; day = addDays(day, -7)) {
-    const before = qualityChangeOn(inputs, day);
-    if (!before || before.kept || !before.clubOnly) break;
-    clubChanges += 1;
-  }
+  if (weekdayOf(date) !== prefs.plan.qualityDay || qualityKind(inputs, date) !== 'hard' || !['normal', 'lighter'].includes(dayLoad(readinessFor(inputs.readiness, date), 'hard'))) return undefined;
+  // The hard erg before this one, past easy and light weeks.
+  let earlier = addDays(date, -7);
+  while (daysBetween(earlier, date) < 35 && (easyChangeOn(inputs, earlier) || qualityKind(inputs, earlier) !== 'hard')) earlier = addDays(earlier, -7);
+  const before = hardSundayBefore(inputs, date) && daysBetween(earlier, date) < 35 ? qualityChangeOn(inputs, earlier) : undefined;
+  const lightBefore = before?.kind === 'light' && !before.kept && before.reasons.some((reason) => reason.code === 'sunday');
   const test = latestTest(inputs.tests);
   const patternShorter = changesSinceTest(prefs.adapt, test).some((change) => {
     if (!change.shorter || change.undone || change.date >= date || daysBetween(change.date, date) > 35) return false;
@@ -500,22 +669,28 @@ export function qualityChangeOn(inputs: PlanInputs, date: ISODate): (QualityChan
   });
   // All rows since the test: strong rows stay strong after they made the paces faster.
   const votes = votesFor(sessions, { changes: [], keep: [] }, test, date);
-  const change = qualityChange({ date, sessions, hardSunday: hardSundayBefore(inputs, date), votes, patternShorter, clubChanges });
+  const change = qualityChange({ date, sessions, hardSunday: hardSundayBefore(inputs, date), votes, patternShorter, lightBefore, since: fridayBlock(inputs, date)?.normalFrom });
   return change ? { ...change, kept: prefs.adapt.keep.includes(date) } : undefined;
 }
 
-const FOLLOWS_PLAN = new Set(['quality', 'readiness-easy']);
+/** Sessions that may stand on any training day, and take each other's place. */
+const EASY_ROLES = new Set<PlanRole>(['easy', 'readiness-easy']);
+const ROLE_OF: Partial<Record<PlanRole, DayRole>> = { quality: 'quality', test: 'quality', 'strength-easy': 'strength-easy' };
 
 /**
- * The workout a planned hard erg should have now, when that differs from the
- * one stored with it. Undefined when it is up to date or not the plan's own.
+ * The workout a planned day should have now, when that differs from the one
+ * stored with it. Undefined when it is up to date or not the plan's own.
  */
 export function updatedTemplate(inputs: PlanInputs, item: Pick<ScheduledWorkout, 'date' | 'template'>): WorkoutTemplate | undefined {
   const stored = item.template.plan?.role;
-  if (!stored || !FOLLOWS_PLAN.has(stored)) return undefined;
+  if (!stored) return undefined;
   const { role, template } = planDay(inputs, item.date);
-  if (role !== 'quality' || !template?.plan || !FOLLOWS_PLAN.has(template.plan.role)) return undefined;
-  return template.id === item.template.id ? undefined : template;
+  if (!template?.plan || template.id === item.template.id) return undefined;
+  const easyNow = EASY_ROLES.has(template.plan.role);
+  // A short version or a test only makes way for an easy row.
+  if (stored === 'short' || stored === 'test') return easyNow ? template : undefined;
+  if (EASY_ROLES.has(stored)) return item.template.id === 'plan-easy-30' && template.plan.role === 'easy' ? undefined : template;
+  return ROLE_OF[stored] === role ? template : undefined;
 }
 
 /** True when the paces have moved as far as they may and the rows still ask for more. */
@@ -528,7 +703,8 @@ export function wantsNewTest(inputs: PlanInputs, today: ISODate): boolean {
 function reasonText(reason: ChangeReason, date: ISODate, today: ISODate): string {
   if (reason.code === 'pattern') return 'your last rows keep coming out easier than planned';
   const name = weekdayName(weekdayOf(reason.date));
-  const day = reason.date === today ? 'today' : daysBetween(reason.date, date) === 7 ? `last ${name}` : `on ${name}`;
+  const days = daysBetween(reason.date, date);
+  const day = reason.date === today ? 'today' : days > 7 ? `on Friday ${formatDayMonth(reason.date)}` : days === 7 ? `last ${name}` : `on ${name}`;
   switch (reason.code) {
     case 'harder':
       return `you rowed harder than planned ${day}`;
@@ -545,16 +721,63 @@ export const mainSetText = (template: WorkoutTemplate) => (template.summary.spli
 /** "You rowed harder than planned on Sunday, so Tuesday becomes 4 × 7 min threshold instead of 4 × 8 min threshold." */
 export function changeText(change: DayChange, date: ISODate, today: ISODate): string {
   const reason = change.reasons.map((item) => reasonText(item, date, today)).join(' and ');
+  if (change.easyNumber) return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}, so the next ${EASY_TRAININGS} home trainings are easy rowing. This is number ${change.easyNumber}.`;
   const day = date === today ? 'today' : `${daysBetween(today, date) >= 7 ? 'next ' : ''}${weekdayName(weekdayOf(date))}`;
+  if (change.kind === 'easy') return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}, so ${day} is easy rowing without strength.`;
   const becomes = change.kind === 'light' ? `the light version: ${mainSetText(change.adapted)}` : mainSetText(change.adapted);
   return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}, so ${day} becomes ${becomes}${change.kind === 'light' ? ',' : ''} instead of ${mainSetText(change.original)}.`;
+}
+
+function originalQuality(inputs: PlanInputs, date: ISODate, split: number): WorkoutTemplate {
+  if (qualityKind(inputs, date) === 'test') return testSession(inputs.prefs.plan.testKind, split);
+  return qualitySession(seasonFor(date), cycleWeekOn(inputs, date), split);
+}
+
+const byCheck = (template: WorkoutTemplate): WorkoutTemplate => (template.plan ? { ...template, plan: { ...template.plan, byCheck: true } } : template);
+
+/** More than three weeks without strength: start again with fewer rounds. */
+function strengthLongAgo(inputs: PlanInputs, date: ISODate): boolean {
+  // Further ahead, the trainings in between are still to come.
+  if (inputs.today && daysBetween(inputs.today, date) > 7) return false;
+  const last = inputs.sessions.filter((session) => session.modality === 'calisthenics' && session.date < date).reduce((latest, session) => (session.date > latest ? session.date : latest), '');
+  return last !== '' && daysBetween(last, date) > 21;
+}
+
+/** An illness that is not over yet says something about the coming week, not about later. */
+function healthFor(inputs: PlanInputs, date: ISODate): Health | undefined {
+  const health = healthOn(inputs.readiness, inputs.sessions, date);
+  const { today } = inputs;
+  if (!health || !today || date <= today) return health;
+  if (health.phase === 'ill') return daysBetween(today, date) <= 7 ? health : undefined;
+  if (health.phase === 'rest') return health;
+  // The easy sessions still to come before this day.
+  let coming = inputs.sessions.filter((session) => session.date >= (health.trainFrom ?? '') && session.date <= today).length;
+  for (let day = addDays(today, 1); day < date; day = addDays(day, 1)) if (day >= (health.trainFrom ?? '') && roleForDay(inputs.prefs, weekdayOf(day)) !== 'rest') coming += 1;
+  return coming < health.easySessions ? health : undefined;
+}
+
+export function restText(health: Health | undefined): string {
+  if (health?.phase === 'rest' && health.trainFrom) return `No training until ${formatDayMonth(health.trainFrom)}. After that you start with ${health.easySessions === 1 ? 'one easy session' : `${health.easySessions} easy sessions`}.`;
+  if (health?.illness === 'chestPain') return 'No training until your GP says it is fine.';
+  return 'No training today.';
+}
+
+/** The version for a short free slot, or undefined when the workout is short already. */
+export function shortVersion(inputs: PlanInputs, plan: DayPlan): WorkoutTemplate | undefined {
+  const { template, twoKSplitSec: split } = plan;
+  if (template?.plan?.role === 'easy') return plan.role === 'club' ? undefined : easySession(30, split);
+  if (template?.plan?.role === 'strength-easy') {
+    const ready = readinessFor(inputs.readiness, plan.date);
+    return strengthEasySession(plan.season, plan.cycleWeek, inputs.progression, split, true, { sore: soreAreas(ready, 2), lighter: dayLoad(ready, 'strength') === 'lighter' || strengthLongAgo(inputs, plan.date) });
+  }
+  return template?.intensity === 'hard' || template?.intensity === 'max' ? shortQualitySession(plan.season, split) : undefined;
 }
 
 export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
   const { prefs } = inputs;
   const weekday = weekdayOf(date);
   const season = seasonFor(date);
-  const cycleWeek = cycleWeekFor(date, prefs.plan.cycleStart);
+  const cycleWeek = cycleWeekOn(inputs, date);
   const split = trainingSplit(prefs, inputs.tests);
   const role = roleForDay(prefs, weekday);
   const notes: PlanNote[] = [];
@@ -571,23 +794,56 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
     twoKSplitSec: split,
   };
   const ready = readinessFor(inputs.readiness, date);
+  const atHome = role === 'club' && ready?.noClub === true;
+  const change = easyChangeOn(inputs, date);
+  const kept = prefs.adapt.keep.includes(date);
+  const easyDay = atHome || (change !== undefined && !kept);
+  const load: DayLoad = dayLoad(ready, easyDay ? 'easy' : role === 'strength-easy' ? 'strength' : 'hard');
+
+  const health = healthFor(inputs, date);
+  const resting = load === 'rest' || health?.phase === 'ill' || health?.phase === 'rest';
+
+  if (role === 'club' && !atHome) {
+    // The app cannot change club rowing, so it says what to do with it.
+    if (resting) notes.push({ rule: 'readiness', tone: 'warning', text: 'Skip club rowing. Rest, with no erg at home instead.' });
+    else if (load !== 'normal' || health) notes.push({ rule: 'readiness', tone: 'warning', text: 'Tell your coach that you are not fully fresh, and row easy today.' });
+    return base;
+  }
+  if (isHomeRole(role) || atHome) {
+    if (resting) {
+      base.restToday = true;
+      applied.push('ill');
+      notes.push({ rule: 'ill', tone: 'warning', text: restText(health) });
+      return base;
+    }
+    if (load === 'easy' || health) {
+      base.template = readinessEasySession(split);
+      applied.push('readiness');
+      const instead = easyDay ? 'keep it to 30 easy minutes' : role === 'quality' ? 'the hard erg becomes 30 minutes of easy rowing' : 'strength becomes 30 minutes of easy rowing';
+      const why = health ? 'You are just back from being ill' : 'Not fully fresh today';
+      notes.push({ rule: 'readiness', tone: 'warning', text: `${why}, so ${instead}. Stop if it feels worse.` });
+      return base;
+    }
+    if (atHome) {
+      base.template = ready.shortErg ? briskSession(split) : easySession(60, split);
+      applied.push('no-club');
+      return base;
+    }
+  }
+
+  if (change) {
+    const original = role === 'quality' ? originalQuality(inputs, date, split) : strengthEasySession(season, cycleWeek, inputs.progression, split);
+    const adapted = easySession(45, split);
+    base.change = { ...change, kind: 'easy', kept, original, adapted };
+    if (!kept) {
+      base.template = adapted;
+      applied.push(change.easyNumber ? 'hard-friday' : 'hard-row');
+      return base;
+    }
+  }
 
   if (role === 'quality') {
     const sinceTest = weeksSinceTest(inputs.tests, date);
-    if (isPoorReadiness(ready)) {
-      base.template = readinessEasySession(split);
-      applied.push('readiness');
-      notes.push({
-        rule: 'readiness',
-        tone: 'warning',
-        text: 'Not fully fresh today, so the hard session becomes 30 minutes of easy rowing. It does not move to Thursday; the hard set waits for next week.',
-      });
-      if (ready?.ill) {
-        applied.push('ill');
-        notes.push({ rule: 'ill', tone: 'warning', text: 'With a fever or chest symptoms, rest instead.' });
-      }
-      return base;
-    }
     if (sinceTest !== undefined && qualityKind(inputs, date) === 'test') {
       base.template = testSession(prefs.plan.testKind, split);
       applied.push(sinceTest >= 11 ? 'test-overdue' : 'test-due');
@@ -600,16 +856,29 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
       const original = qualitySession(season, cycleWeek, split);
       base.template = original;
       applied.push('season', 'cycle');
-      const change = qualityChangeOn(inputs, date);
-      if (change) {
+      const rows = change ? undefined : qualityChangeOn(inputs, date);
+      if (rows) {
         const light = qualitySession(season, 4, split);
-        const adapted = change.kind === 'shorter' ? shortenWorkout(original, split) : { ...light, plan: { role: 'quality' as const, ...light.plan, change: 'light' as const } };
-        base.change = { ...change, original, adapted };
-        if (!change.kept) {
+        const adapted = rows.kind === 'shorter' ? shortenWorkout(original, split) : { ...light, plan: { role: 'quality' as const, ...light.plan, change: 'light' as const } };
+        base.change = { ...rows, original, adapted };
+        if (!rows.kept) {
           base.template = adapted;
-          applied.push(change.reasons.some((reason) => reason.code === 'sunday') ? 'hard-sunday' : 'adapted');
+          applied.push(rows.reasons.some((reason) => reason.code === 'sunday') ? 'hard-sunday' : 'adapted');
         }
       }
+    }
+    if (load === 'lighter' && base.template.plan?.role === 'test') {
+      base.template = readinessEasySession(split);
+      applied.push('readiness');
+      notes.length = 0;
+      notes.push({ rule: 'readiness', tone: 'warning', text: 'Not fully fresh today, so the test becomes 30 minutes of easy rowing. A test only says something on a good day.' });
+      return base;
+    }
+    if (load === 'lighter' && base.template.intensity === 'hard') {
+      if (!base.template.plan?.change) base.template = shortenWorkout(base.template, split);
+      base.template = byCheck(base.template);
+      applied.push('readiness');
+      notes.push({ rule: 'readiness', tone: 'info', text: 'A few things are off today, so the hard pieces are a little shorter. Stop after the warm-up if it feels wrong.' });
     }
     if (base.template.intensity === 'hard' || base.template.intensity === 'max') {
       applied.push('asthma-warmup');
@@ -622,13 +891,20 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
   }
 
   if (role === 'strength-easy') {
-    if (ready?.ill) {
-      base.template = readinessEasySession(split);
-      applied.push('ill');
-      notes.push({ rule: 'ill', tone: 'warning', text: 'You marked yourself ill: easy rowing only, or rest if you have a fever or chest symptoms.' });
-      return base;
+    const sore = soreAreas(ready, 2);
+    const longAgo = strengthLongAgo(inputs, date);
+    base.template = strengthEasySession(season, cycleWeek, inputs.progression, split, false, { sore, lighter: load === 'lighter' || longAgo });
+    if (sore.length || load === 'lighter') base.template = byCheck(base.template);
+    if (!base.template.blocks.some((block) => block.steps.some((step) => step.kind === 'exercise'))) base.template = readinessEasySession(split);
+    if (sore.length || load === 'lighter') {
+      applied.push('readiness');
+      const text = [
+        sore.length ? `Very sore ${areaText(sore)}, so those exercises are left out.` : '',
+        load === 'lighter' ? 'A few things are off today, so there are fewer rounds.' : '',
+      ];
+      notes.push({ rule: 'readiness', tone: 'info', text: text.filter(Boolean).join(' ') });
     }
-    base.template = strengthEasySession(season, cycleWeek, inputs.progression, split);
+    if (longAgo) notes.push({ rule: 'progression', tone: 'info', text: 'Your last strength training was more than three weeks ago, so start with 2 rounds.' });
     applied.push('progression');
     const qualityDate = qualityDateOfWeek(prefs, date);
     if (qualityDate < date && !qualityDone(inputs, date)) {

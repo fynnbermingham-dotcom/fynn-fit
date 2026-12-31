@@ -1,11 +1,11 @@
-/** Today in the boathouse: the week on the oar rack, today's workout on the board, and the start button. */
+/** Today in the boathouse: the week on the oar rack, the daily check, today's workout on the board, and the start button. */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { addDays, atTime, dateOfMs, formatDayLong, formatTimeRange, relativeDayLabel, todayISO } from '@/domain/dates';
-import { changesSinceTest, judgeSession } from '@/domain/adapt';
+import { addDays, atTime, dateOfMs, formatDayLong, formatTimeRange, relativeDayLabel, todayISO, weekdayOf } from '@/domain/dates';
+import { changesSinceTest, isHardFeel, judgeSession } from '@/domain/adapt';
 import { formatSplit } from '@/domain/paces';
-import { changeText, latestTest, mainSetText, planDay, wantsNewTest, type DayChange } from '@/domain/plan';
+import { changeText, fridayBlock, latestTest, mainSetText, planDay, readinessFor, wantsNewTest, type DayChange } from '@/domain/plan';
 import type { Recommendation } from '@/domain/recommend';
-import type { CompletedSession, ISODate, ScheduledWorkout, WorkoutTemplate } from '@/domain/types';
+import type { ClassifiedEvent, ClubFeedback, CompletedSession, Feel, ISODate, ScheduledWorkout, WorkoutTemplate } from '@/domain/types';
 import { boardLines, mainPace } from '@/domain/workout';
 import { haptic } from '@/services/haptics';
 import { addToCalendar } from '@/state/actions';
@@ -15,13 +15,16 @@ import { useClassifiedEvents, useDayRecommendations, useRecommendInputs, useTrai
 import { useApp } from '@/state/store';
 import { toast } from '@/state/toast';
 import { useUi } from '@/state/ui';
-import { Banner } from '@/ui/controls';
+import { ClubFields } from '@/ui/club';
+import { cleanClub } from '@/ui/clubText';
+import { Banner, Stepper } from '@/ui/controls';
 import { FEEL_LABEL, FeelPicker } from '@/ui/fields';
 import { formatMeters } from '@/ui/format';
 import { Icon } from '@/ui/Icon';
 import { Sign } from '@/ui/Logo';
 import { OarRack } from '@/ui/oars';
 import { paceSentence, VERDICT_LABEL } from '@/ui/result';
+import { DailyCheck } from './DailyCheck';
 
 const DISMISSED_KEY = 'fynnfit.checkin.dismissed';
 
@@ -122,7 +125,7 @@ function StartButton({ template, scheduledId }: { template: WorkoutTemplate; sch
 function ChangeNote({ change, date }: { change: DayChange; date: ISODate }) {
   const today = useApp((state) => todayISO(state.nowMs));
   const keepOriginal = useApp((state) => state.keepOriginal);
-  const word = change.kind === 'light' ? 'lighter' : 'shorter';
+  const word = change.kind === 'easy' ? 'easy' : change.kind === 'light' ? 'lighter' : 'shorter';
   return (
     <section className="card">
       <p className="text-[16px] leading-snug">{change.kept ? `You kept the original workout: ${mainSetText(change.original)}.` : changeText(change, date, today)}</p>
@@ -145,12 +148,11 @@ function PlanNews() {
   const inputs = useRecommendInputs();
   const undoChange = useApp((state) => state.undoChange);
   const today = todayISO(inputs.nowMs);
-  const next = useMemo(() => {
-    for (let offset = 1; offset <= 7; offset += 1) {
-      const day = planDay(inputs, addDays(today, offset));
-      if (day.role === 'quality') return day;
-    }
-    return undefined;
+  const changed = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, index) => planDay(inputs, addDays(today, index + 1))).flatMap((day) => (day.change ? [{ date: day.date, change: day.change }] : []));
+    // One card is enough to say that these weeks are easy.
+    const known = planDay(inputs, today).change?.easyNumber !== undefined;
+    return days.filter((day, index) => day.change.easyNumber === undefined || (!known && index === 0));
   }, [inputs, today]);
   const latest = changesSinceTest(inputs.prefs.adapt, latestTest(inputs.tests)).at(-1);
   const recent = latest && latest.date >= addDays(today, -7) ? latest : undefined;
@@ -177,7 +179,9 @@ function PlanNews() {
           You are faster than your last test. Row a new 2k test to set your paces.
         </button>
       ) : null}
-      {next?.change ? <ChangeNote change={next.change} date={next.date} /> : null}
+      {changed.map((day) => (
+        <ChangeNote key={day.date} change={day.change} date={day.date} />
+      ))}
     </>
   );
 }
@@ -271,98 +275,101 @@ function CalendarStatus() {
 }
 
 // ---------------------------------------------------------------------------
-// Morning check and club check-in
+// Club check-in
 // ---------------------------------------------------------------------------
 
-const MORNING_OPTIONS = [
-  { key: 'poorSleep', label: 'Slept badly' },
-  { key: 'asthma', label: 'Asthma' },
-  { key: 'ill', label: 'Ill' },
-] as const;
-
-function MorningCheck({ date }: { date: ISODate }) {
-  const entry = useApp((state) => state.readiness.find((item) => item.date === date));
+/** What club rowing was like: one tap for how hard, the rest is optional. */
+function ClubForm({ date, event }: { date: ISODate; event?: ClassifiedEvent }) {
+  const nowMs = useApp((state) => state.nowMs);
   const setReadiness = useApp((state) => state.setReadiness);
+  const [feel, setFeel] = useState<Feel | undefined>();
+  const [club, setClub] = useState<ClubFeedback>({});
+  const [minutes, setMinutes] = useState<number | undefined>(event ? Math.round((event.endMs - event.startMs) / 60_000) : 90);
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const today = todayISO(nowMs);
+  const when = date === today ? 'today' : date === addDays(today, -1) ? 'yesterday' : `on ${formatDayLong(date, nowMs).split(',')[0]}`;
+  const save = async () => {
+    if (!feel || busy) return;
+    setBusy(true);
+    const durationMin = Math.max(1, Math.round(minutes ?? 90));
+    try {
+      await useApp.getState().logSession({
+        title: event?.title ?? 'Club rowing',
+        date,
+        startedAtMs: event?.startMs ?? Math.min(atTime(date, '09:00'), nowMs - durationMin * 60_000),
+        durationMin,
+        modality: 'club',
+        intensity: feel === 'race' ? 'max' : feel,
+        feel,
+        notes,
+        club: cleanClub(club),
+        source: 'check-in',
+      });
+      const block = isHardFeel(feel) ? fridayBlock(useApp.getState(), addDays(date, 1)) : undefined;
+      toast(block?.friday === date ? 'Logged. Your next 4 home trainings are easy rowing.' : 'Club rowing logged.', { tone: 'success' });
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <section>
-      <h3 className="group__title">Not feeling great this morning?</h3>
-      <div className="grid grid-cols-3 gap-2">
-        {MORNING_OPTIONS.map(({ key, label }) => {
-          const on = Boolean(entry?.[key]);
-          return (
-            <button
-              key={key}
-              type="button"
-              className="tag-btn"
-              aria-pressed={on}
-              onClick={() => {
-                haptic('tap');
-                void setReadiness(date, { [key]: !on });
-              }}
-            >
-              {label}
+    <section className="card">
+      <h2 className="card__title">How hard was rowing {when}?</h2>
+      <div className="mt-3 flex flex-col gap-4">
+        <FeelPicker value={feel} onChange={setFeel} />
+        <p className="text-[14px] leading-snug text-ink-2">Hard: for 15 minutes or more in total, you could only say a few words at a time.</p>
+        {feel ? (
+          <>
+            <ClubFields value={club} onChange={setClub} />
+            <div className="flex items-center justify-between">
+              <span className="text-[15px] font-semibold">Minutes</span>
+              <span className="w-[150px]">
+                <Stepper value={minutes} onChange={setMinutes} step={5} label="minutes" min={1} />
+              </span>
+            </div>
+            <textarea className="textarea" aria-label="Notes" value={notes} placeholder="Anything else? The boat, the coach, what to work on…" onChange={(change) => setNotes(change.target.value)} />
+            <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void save()}>
+              Save
             </button>
-          );
-        })}
+          </>
+        ) : null}
       </div>
+      <button
+        type="button"
+        className="link mt-2"
+        onClick={() => {
+          haptic('tap');
+          void setReadiness(date, { noClub: true });
+        }}
+      >
+        {date === today ? 'I didn’t row. Give me an erg at home' : 'I didn’t row'}
+      </button>
     </section>
   );
 }
 
-/** Asks once how hard a club session was: a hard Sunday makes the next hard erg lighter. */
+/** Asks about a club session of the last days that was not logged yet. Today's club day has its own card. */
 function ClubCheckIn() {
   const events = useClassifiedEvents();
   const sessions = useApp((state) => state.sessions);
+  const readiness = useApp((state) => state.readiness);
   const nowMs = useApp((state) => state.nowMs);
-  const [dismissed, setDismissed] = useState(dismissedCheckIns);
+  const [dismissed] = useState(dismissedCheckIns);
+  const today = todayISO(nowMs);
   const event = useMemo(
     () =>
       events
         .filter((item) => item.kind === 'club' && item.endMs < nowMs && nowMs - item.endMs < 3 * 86_400_000)
         .filter((item) => !sessions.some((session) => session.date === dateOfMs(item.startMs) && session.modality === 'club'))
-        .filter((item) => !dismissed.includes(item.id))
+        .filter((item) => !dismissed.includes(item.id) && !readinessFor(readiness, dateOfMs(item.startMs))?.noClub)
         .at(-1),
-    [events, sessions, nowMs, dismissed],
+    [events, sessions, readiness, nowMs, dismissed],
   );
+  const clubDays = useApp((state) => state.prefs.plan.clubDays);
   if (!event) return null;
   const date = dateOfMs(event.startMs);
-  const when = date === todayISO(nowMs) ? 'today' : date === addDays(todayISO(nowMs), -1) ? 'yesterday' : `on ${formatDayLong(date, nowMs).split(',')[0]}`;
-  return (
-    <section className="card">
-      <h2 className="card__title">How hard was rowing {when}?</h2>
-      <p className="mb-3 mt-1 text-[14px] text-ink-2">A hard session makes the next hard erg shorter or lighter.</p>
-      <FeelPicker
-        value={undefined}
-        onChange={(feel) => {
-          if (!feel) return;
-          void useApp
-            .getState()
-            .logSession({
-              title: event.title,
-              date,
-              startedAtMs: event.startMs,
-              durationMin: Math.round((event.endMs - event.startMs) / 60_000),
-              modality: 'club',
-              intensity: feel === 'race' ? 'max' : feel,
-              feel,
-              source: 'check-in',
-            })
-            .then(() => toast('Club rowing logged.', { tone: 'success' }));
-        }}
-      />
-      <button
-        type="button"
-        className="link mt-1"
-        onClick={() => {
-          const next = [...dismissed, event.id].slice(-40);
-          localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
-          setDismissed(next);
-        }}
-      >
-        I didn’t go
-      </button>
-    </section>
-  );
+  if (date === today && clubDays.includes(weekdayOf(date)) && !sessions.some((session) => session.date === date)) return null;
+  return <ClubForm key={event.id} date={date} event={event} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -382,6 +389,45 @@ function useNextSession(date: ISODate): string {
   }, [inputs, date]);
 }
 
+function NoClubButton({ date }: { date: ISODate }) {
+  const setReadiness = useApp((state) => state.setReadiness);
+  return (
+    <button
+      type="button"
+      className="btn btn--dark"
+      onClick={() => {
+        haptic('tap');
+        void setReadiness(date, { noClub: true });
+      }}
+    >
+      No club rowing? Erg at home
+    </button>
+  );
+}
+
+/** At home on a club day: the long easy row, or a shorter one with a little more effort. */
+function HomeErgChoice({ date }: { date: ISODate }) {
+  const entry = useApp((state) => readinessFor(state.readiness, date));
+  const setReadiness = useApp((state) => state.setReadiness);
+  return (
+    <div className="btn-row">
+      <button
+        type="button"
+        className="btn btn--dark"
+        onClick={() => {
+          haptic('tap');
+          void setReadiness(date, { shortErg: !entry?.shortErg });
+        }}
+      >
+        {entry?.shortErg ? 'Back to 60 easy minutes' : 'Shorter: 45, a bit faster'}
+      </button>
+      <button type="button" className="btn btn--dark btn--inline" onClick={() => void setReadiness(date, { noClub: false, shortErg: false })}>
+        Club rowing is on
+      </button>
+    </div>
+  );
+}
+
 function Day({ date }: { date: ISODate }) {
   const day = useDayRecommendations(date);
   const nowMs = useApp((state) => state.nowMs);
@@ -393,6 +439,14 @@ function Day({ date }: { date: ISODate }) {
   const logged = sessions.filter((session) => session.date === date);
   const club = useClassifiedEvents().find((event) => event.kind === 'club' && !event.allDay && dateOfMs(event.startMs) === date);
 
+  const notes = plan.notes.filter((note) => note.rule !== 'evening-meal' && note.rule !== 'asthma-warmup');
+  const wallNotes = notes.map((note) => (
+    <p key={note.text} className="wall-note">
+      {note.text}
+    </p>
+  ));
+  const noClub = plan.role === 'club' && plan.applied.includes('no-club');
+
   if (logged.length) {
     return (
       <>
@@ -403,6 +457,7 @@ function Day({ date }: { date: ISODate }) {
     );
   }
   if (status === 'past') {
+    if (plan.role === 'club' && !plan.template) return <ClubForm date={date} event={club} />;
     return (
       <PlainBoard title="Nothing logged">
         <button type="button" className="link" onClick={() => navigate.sheet({ name: 'log', date, template: plan.template })}>
@@ -411,37 +466,49 @@ function Day({ date }: { date: ISODate }) {
       </PlainBoard>
     );
   }
+  if (plan.restToday) {
+    return (
+      <>
+        <PlainBoard title="Rest today">{plan.notes[0]?.text}</PlainBoard>
+        {existing.scheduled ? <PlannedTime item={existing.scheduled} /> : null}
+      </>
+    );
+  }
   if (existing.scheduled) {
     const item = existing.scheduled;
     return (
       <>
         <WorkoutBoard template={item.template} date={item.date} scheduledId={item.id} />
-        {plan.change && item.template.plan?.role === 'quality' ? <ChangeNote change={plan.change} date={date} /> : null}
+        {wallNotes}
+        {plan.change && item.template.plan?.role !== 'short' ? <ChangeNote change={plan.change} date={date} /> : null}
+        {noClub ? <HomeErgChoice date={date} /> : null}
         {isToday ? <StartButton template={item.template} scheduledId={item.id} /> : null}
         <PlannedTime item={item} />
       </>
     );
   }
   if (status === 'club') {
+    const over = isToday && (!club || club.endMs < nowMs);
     return (
-      <PlainBoard title="Club rowing">
-        {club ? `${formatTimeRange(club.startMs, club.endMs)}. ` : ''}Afterwards, tell the app how hard it was.
-      </PlainBoard>
+      <>
+        <PlainBoard title="Club rowing">
+          {club ? `${formatTimeRange(club.startMs, club.endMs)}. ` : ''}
+          {over ? 'Tell the app how it was.' : 'Afterwards, tell the app how it was.'}
+        </PlainBoard>
+        {wallNotes}
+        {over ? <ClubForm date={date} event={club} /> : <NoClubButton date={date} />}
+      </>
     );
   }
   const template = primary?.template ?? plan.template;
   if (!template) return <PlainBoard title="Rest day">{next ? `Next: ${next}.` : 'Nothing planned.'}</PlainBoard>;
 
-  const notes = plan.notes.filter((note) => note.rule !== 'evening-meal' && note.rule !== 'asthma-warmup');
   return (
     <>
       <WorkoutBoard template={template} date={date} />
-      {notes.map((note) => (
-        <p key={note.text} className="wall-note">
-          {note.text}
-        </p>
-      ))}
+      {wallNotes}
       {plan.change ? <ChangeNote change={plan.change} date={date} /> : null}
+      {noClub ? <HomeErgChoice date={date} /> : null}
       {isToday ? <StartButton template={template} /> : null}
       {primary ? <PlanTime recommendation={primary} /> : null}
       {existing.event ? (
@@ -473,7 +540,6 @@ export function TodayScreen() {
   const nowMs = useApp((state) => state.nowMs);
   const ensureRange = useApp((state) => state.ensureRange);
   const today = todayISO(nowMs);
-  const day = useDayRecommendations(date);
 
   // A new day started while the app was open.
   const [lastToday, setLastToday] = useState(today);
@@ -486,7 +552,6 @@ export function TodayScreen() {
     ensureRange(date);
   }, [date, ensureRange]);
 
-  const showMorning = date === today && Boolean(day.plan.template) && day.status !== 'done' && nowMs < atTime(today, '23:00');
 
   return (
     <main className="screen">
@@ -509,10 +574,10 @@ export function TodayScreen() {
         </div>
         <OarRack date={date} onSelect={setDate} />
         <RunningWorkout />
+        {date === today ? <DailyCheck key={`check-${date}`} date={date} /> : null}
         {date === today ? <ClubCheckIn /> : null}
         <Day key={date} date={date} />
         {date === today ? <PlanNews /> : null}
-        {showMorning ? <MorningCheck date={date} /> : null}
         <CalendarStatus />
       </div>
     </main>
