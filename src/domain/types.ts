@@ -459,6 +459,8 @@ export interface UserFitnessPreferences {
     strengthDay: Weekday;
     clubDays: Weekday[];
     testKind: TestKind;
+    /** Strength training may push, pull, lean and carry. Off: legs and core only. */
+    shoulderWork: boolean;
   };
   /** How the plan follows what was really rowed. */
   adapt: PlanAdaptation;

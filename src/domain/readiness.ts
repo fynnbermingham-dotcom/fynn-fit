@@ -72,10 +72,10 @@ export const SORE_AREAS: readonly { area: SoreArea; label: string; text: string 
 
 /** The strength exercises that load each part of the body. */
 export const LOADS: Record<SoreArea, readonly string[]> = {
-  legs: ['split-squat', 'hinge', 'calf-raise', 'reverse-lunge', 'goblet-squat', 'rdl'],
-  back: ['row', 'hinge', 'pull-apart', 'rdl', 'db-row', 'carry'],
-  arms: ['push', 'row', 'pull-apart', 'side-plank', 'db-row', 'carry', 'goblet-squat'],
-  core: ['push', 'side-plank', 'carry'],
+  legs: ['split-squat', 'hinge', 'calf-raise', 'db-split-squat', 'rdl'],
+  back: ['row', 'row-easy', 'hinge', 'pull-apart', 'rdl', 'db-row', 'db-split-squat'],
+  arms: ['db-split-squat', 'push', 'row', 'push-easy', 'push-floor', 'row-easy', 'pull-apart', 'side-plank', 'db-row'],
+  core: ['push', 'push-easy', 'push-floor', 'side-plank', 'dead-bug'],
 };
 
 export function readinessFor(readiness: readonly Readiness[], date: ISODate): Readiness | undefined {

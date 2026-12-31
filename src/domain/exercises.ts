@@ -29,7 +29,7 @@ export interface ExerciseLadder {
   /** What to do when it is too hard today. */
   easier: string;
   /** Only for exercises with dumbbells. */
-  weight?: { startKg: number; maxKg: number; perHand?: boolean };
+  weight?: { startKg: number; perHand?: boolean };
 }
 
 export const LADDERS: Record<string, ExerciseLadder> = {
@@ -37,7 +37,7 @@ export const LADDERS: Record<string, ExerciseLadder> = {
     id: 'push',
     name: 'Push-ups',
     muscles: ['chest', 'shoulders', 'arms', 'core'],
-    startLevel: 0,
+    startLevel: 1,
     avoid: 'Elbows wide or a sagging back. Stop if your shoulder hurts.',
     easier: 'Hands on a table or against the wall.',
     levels: [
@@ -57,7 +57,7 @@ export const LADDERS: Record<string, ExerciseLadder> = {
     levels: [
       { name: 'Band rows', reps: '10-12', cue: 'Anchor the band at chest height; squeeze the shoulder blades and hold 1 s.', equipment: ['bands'] },
       { name: 'Table rows, knees bent', reps: '10-12', cue: 'Under a sturdy table, pull your chest to the edge.', equipment: ['table'] },
-      { name: 'Table rows, legs straight', reps: '10-12', cue: 'Body straight from heels to head; pause at the top.', equipment: ['table'] },
+      { name: 'Table rows, legs straight', reps: '10-12', cue: 'A heavy table that can’t tip; test it first. Body straight, pause at the top.', equipment: ['table'] },
       { name: 'Feet-raised table rows', reps: '8-12', cue: 'Heels on a chair; 2 s down.', equipment: ['table', 'chair'] },
     ],
   },
@@ -67,10 +67,10 @@ export const LADDERS: Record<string, ExerciseLadder> = {
     muscles: ['legs', 'glutes'],
     startLevel: 1,
     avoid: 'The front knee falling inwards, or going deeper than you can control.',
-    easier: 'Both feet on the floor, a hand on the wall and less depth.',
+    easier: 'Reverse lunges with small steps and a hand on the wall.',
     levels: [
       { name: 'Split squats', reps: '10-12', perSide: true, cue: 'Long stance; back knee lightly to the floor.' },
-      { name: 'Rear-foot-elevated split squats', reps: '8-12', perSide: true, cue: 'Rear foot on a chair; front knee tracks over the toes.', equipment: ['chair'] },
+      { name: 'Rear-foot-elevated split squats', reps: '8-12', perSide: true, cue: 'Chair against the wall. Front foot flat, knee over your toes.', equipment: ['chair'] },
       { name: 'Rear-foot-elevated split squats with band', reps: '8-12', perSide: true, cue: 'Stand on the band, handles at the shoulders.', equipment: ['chair', 'bands'] },
       { name: 'Slow rear-foot-elevated split squats with band', reps: '8-10', perSide: true, cue: '3 seconds down, 1 second pause.', equipment: ['chair', 'bands'] },
     ],
@@ -81,10 +81,10 @@ export const LADDERS: Record<string, ExerciseLadder> = {
     muscles: ['glutes', 'legs', 'back'],
     startLevel: 1,
     avoid: 'A round back, or reaching for the floor.',
-    easier: 'Both feet on the floor and a smaller movement.',
+    easier: 'The toes of your back foot on the floor.',
     levels: [
       { name: 'Band good-mornings', reps: '10-12', cue: 'Band under the feet and behind the neck; push the hips back, flat back.', equipment: ['bands'] },
-      { name: 'Single-leg Romanian deadlifts', reps: '10', perSide: true, cue: 'Reach back with the free leg; hips square.' },
+      { name: 'Single-leg Romanian deadlifts', reps: '10', perSide: true, cue: 'Fingertips on the wall, hips level, back long.' },
       { name: 'Single-leg Romanian deadlifts with band', reps: '10', perSide: true, cue: 'Stand on the band with the working foot.', equipment: ['bands'] },
     ],
   },
@@ -119,28 +119,55 @@ export const LADDERS: Record<string, ExerciseLadder> = {
     name: 'Calf raises',
     muscles: ['legs'],
     startLevel: 0,
-    avoid: 'Bouncing, or rolling onto the outside of your feet.',
-    easier: 'Both hands on the wall, and less high.',
-    levels: [{ name: 'Calf raises', reps: '15', cue: 'Up slowly, wait a moment at the top, then down slowly.' }],
+    avoid: 'Bouncing, or rolling onto the outside of your foot.',
+    easier: 'On both legs.',
+    levels: [{ name: 'Calf raises on one leg', reps: '12-15', perSide: true, cue: 'Hand on the wall; pause at the top, lower slowly.' }],
   },
-  'reverse-lunge': {
-    id: 'reverse-lunge',
-    name: 'Reverse lunges',
+  'push-easy': {
+    id: 'push-easy',
+    name: 'Easy push-ups',
+    muscles: ['chest', 'shoulders', 'arms', 'core'],
+    startLevel: 0,
+    avoid: 'Going on when your shoulder feels it.',
+    easier: 'Hands against the wall.',
+    levels: [{ name: 'Push-ups, hands on a table', reps: '10-12', cue: 'One straight line, elbows not wide. Stop with at least 4 reps left.', equipment: ['table'] }],
+  },
+  'push-floor': {
+    id: 'push-floor',
+    name: 'Push-ups',
+    muscles: ['chest', 'shoulders', 'arms', 'core'],
+    startLevel: 0,
+    avoid: 'Going on when your shoulder feels it.',
+    easier: 'Hands on a table.',
+    levels: [{ name: 'Push-ups', reps: '15-20', cue: 'One straight line, elbows not wide.' }],
+  },
+  'row-easy': {
+    id: 'row-easy',
+    name: 'Easy rows',
+    muscles: ['back', 'arms', 'shoulders'],
+    startLevel: 0,
+    avoid: 'Going on when your shoulder feels it, or shoulders up to your ears.',
+    easier: 'Pull a band instead.',
+    levels: [{ name: 'Table rows, knees bent', reps: '8-10', cue: 'A heavy table that can’t tip; test it first. Stop with at least 4 reps left.', equipment: ['table'] }],
+  },
+  'dead-bug': {
+    id: 'dead-bug',
+    name: 'Dead bug',
+    muscles: ['core'],
+    startLevel: 0,
+    avoid: 'Your lower back coming off the floor, or holding your breath.',
+    easier: 'Slide your heel over the floor.',
+    levels: [{ name: 'Dead bug, arms on the floor', reps: '8', perSide: true, cue: 'On your back, knees above your hips; lower one heel to the floor and bring it back.' }],
+  },
+  'db-split-squat': {
+    id: 'db-split-squat',
+    name: 'Split squats with a dumbbell',
     muscles: ['legs', 'glutes'],
     startLevel: 0,
-    avoid: 'The front knee falling inwards, or losing your balance.',
-    easier: 'A hand on the wall and smaller steps.',
-    levels: [{ name: 'Reverse lunges', reps: '8', perSide: true, cue: 'Step back, lower under control and push up through the front foot.' }],
-  },
-  'goblet-squat': {
-    id: 'goblet-squat',
-    name: 'Goblet squats',
-    muscles: ['legs', 'glutes', 'core'],
-    startLevel: 0,
-    avoid: 'Heels coming up, knees falling inwards or forcing the depth.',
-    easier: 'Squat to a chair without the dumbbell.',
-    weight: { startKg: 10, maxKg: 40 },
-    levels: [{ name: 'Goblet squats', reps: '10', cue: 'Hold one dumbbell upright against your chest; sit down between your hips.', equipment: ['dumbbells'] }],
+    avoid: 'The front knee falling inwards, the front heel coming up or forcing the depth.',
+    easier: 'The same without a dumbbell, or reverse lunges.',
+    weight: { startKg: 8 },
+    levels: [{ name: 'Split squats with a dumbbell', reps: '8-12', perSide: true, cue: 'Hold one dumbbell. Rear foot on a chair against the wall, front foot flat, knee over your toes.', equipment: ['dumbbells', 'chair'] }],
   },
   rdl: {
     id: 'rdl',
@@ -149,8 +176,8 @@ export const LADDERS: Record<string, ExerciseLadder> = {
     startLevel: 0,
     avoid: 'A round back, squatting, or reaching for the floor.',
     easier: 'The same movement without dumbbells, and less far down.',
-    weight: { startKg: 10, maxKg: 40, perHand: true },
-    levels: [{ name: 'Romanian deadlifts', reps: '10', cue: 'Knees slightly bent; push your hips back until you feel the back of your legs.', equipment: ['dumbbells'] }],
+    weight: { startKg: 10, perHand: true },
+    levels: [{ name: 'Romanian deadlifts', reps: '8-12', cue: 'Hips back, weights close to your legs, back long. Stop the set when you can’t keep that shape.', equipment: ['dumbbells'] }],
   },
   'db-row': {
     id: 'db-row',
@@ -159,57 +186,43 @@ export const LADDERS: Record<string, ExerciseLadder> = {
     startLevel: 0,
     avoid: 'Twisting your body, shoulders up to your ears or jerking the weight.',
     easier: 'A lighter dumbbell and a shorter movement.',
-    weight: { startKg: 8, maxKg: 40 },
-    levels: [{ name: 'One-arm dumbbell rows', reps: '10', perSide: true, cue: 'One hand on a chair; pull the dumbbell to your hip.', equipment: ['dumbbells', 'chair'] }],
-  },
-  carry: {
-    id: 'carry',
-    name: 'Farmer’s carry',
-    muscles: ['core', 'arms', 'shoulders'],
-    startLevel: 0,
-    avoid: 'Leaning, shoulders up to your ears or holding your breath.',
-    easier: 'Lighter dumbbells, 15 to 20 seconds.',
-    weight: { startKg: 10, maxKg: 40, perHand: true },
-    levels: [{ name: 'Farmer’s carry', holdSec: 45, cue: 'Walk up and down the room, tall and slow, a dumbbell in each hand.', equipment: ['dumbbells'] }],
+    weight: { startKg: 8 },
+    levels: [{ name: 'One-arm dumbbell rows', reps: '8-12', perSide: true, cue: 'One hand on a sturdy table; pull to your lower ribs, lower slowly.', equipment: ['dumbbells', 'table'] }],
   },
 };
 
-/** The exercises on a strength day, with and without dumbbells. */
-export const STRENGTH_DAY: Record<'body' | 'dumbbells', { circuit: readonly string[]; finisher: readonly string[] }> = {
-  body: { circuit: ['push', 'row', 'split-squat', 'hinge'], finisher: ['pull-apart', 'side-plank', 'calf-raise'] },
-  dumbbells: { circuit: ['goblet-squat', 'push', 'rdl', 'db-row'], finisher: ['carry', 'side-plank', 'calf-raise'] },
+/**
+ * The versions of a strength day. 'legs' leaves the shoulders alone: nothing to
+ * push, pull, lean on or hold, so no dumbbells either. After it, 'return' and
+ * 'floor' build pushing and pulling up again in two steps.
+ */
+export type StrengthKind = 'legs' | 'return' | 'floor' | 'body' | 'db';
+
+interface StrengthDay {
+  /** The parts of the circuit; `rounds` when that is fixed. */
+  parts: readonly { title: string; exercises: readonly string[]; rounds?: number }[];
+  finisher: readonly string[];
+  finisherRounds: 1 | 2;
+  /** All easy rowing, with the warm-up. */
+  ergMin: number;
+}
+
+export const STRENGTH_DAY: Record<StrengthKind, StrengthDay> = {
+  legs: { parts: [{ title: 'Strength circuit', exercises: ['split-squat', 'hinge'] }], finisher: ['dead-bug', 'calf-raise'], finisherRounds: 2, ergMin: 30 },
+  return: { parts: [{ title: 'Strength circuit', exercises: ['push-easy', 'row-easy', 'split-squat', 'hinge'], rounds: 2 }], finisher: ['dead-bug', 'calf-raise'], finisherRounds: 1, ergMin: 30 },
+  floor: { parts: [{ title: 'Strength circuit', exercises: ['push-floor', 'row', 'split-squat', 'hinge'] }], finisher: ['side-plank', 'pull-apart'], finisherRounds: 1, ergMin: 25 },
+  body: { parts: [{ title: 'Strength circuit', exercises: ['push', 'row', 'split-squat', 'hinge'] }], finisher: ['side-plank', 'pull-apart'], finisherRounds: 1, ergMin: 25 },
+  // Two parts, so the weights on the dumbbells change once.
+  db: {
+    parts: [
+      { title: 'Strength, part 1', exercises: ['rdl', 'push'], rounds: 2 },
+      { title: 'Strength, part 2', exercises: ['db-split-squat', 'db-row'] },
+    ],
+    finisher: ['side-plank', 'pull-apart'],
+    finisherRounds: 1,
+    ergMin: 25,
+  },
 };
-
-// --- Weights ----------------------------------------------------------------
-
-/** How many more reps were possible at the end of the sets. */
-export type RepsLeft = '0-1' | '2-3' | '4-5' | '6+';
-
-const WEIGHT_STEP_KG = 2;
-const MIN_WEIGHT_KG = 1;
-const STEPS: Record<RepsLeft, number> = { '0-1': -1, '2-3': 0, '4-5': 1, '6+': 2 };
-
-/** The weight to use now, or undefined for an exercise without dumbbells. */
-export function weightKg(id: string | undefined, progression: Progression): number | undefined {
-  const weight = id ? LADDERS[id]?.weight : undefined;
-  return weight && id ? (progression[id] ?? weight.startKg) : undefined;
-}
-
-export function clampWeight(id: string, kg: number): number {
-  return Math.max(MIN_WEIGHT_KG, Math.min(LADDERS[id]?.weight?.maxKg ?? kg, kg));
-}
-
-/** The weight for next time. The aim is to stop with 2 or 3 reps left. */
-export function nextWeight(id: string, kg: number, left: RepsLeft | undefined): number {
-  return left ? clampWeight(id, kg + STEPS[left] * WEIGHT_STEP_KG) : kg;
-}
-
-/** "10 kg", or "10 kg in each hand". */
-export function weightText(id: string | undefined, progression: Progression): string {
-  const kg = weightKg(id, progression);
-  if (kg === undefined || !id) return '';
-  return `${kg.toLocaleString('nl-NL')} kg${LADDERS[id]?.weight?.perHand ? ' in each hand' : ''}`;
-}
 
 export function ladderLevel(ladderId: string, progression: Progression): { level: number; info: ExerciseLevel } | undefined {
   const ladder = LADDERS[ladderId];
@@ -225,4 +238,65 @@ export function topOfRange(reps: string | undefined): number {
   if (!reps) return 0;
   const numbers = reps.match(/\d+/g)?.map(Number) ?? [];
   return numbers.length ? Math.max(...numbers) : 0;
+}
+
+// --- Weights ----------------------------------------------------------------
+
+/** How many more reps were possible at the end of the last set. */
+export type RepsLeft = '0-1' | '2-3' | '4+';
+
+/** A set with dumbbells: the weight and the reps to aim for. */
+export interface WeightedSet {
+  kg: number;
+  reps: number;
+}
+
+const MIN_REPS = 8;
+const MAX_REPS = 12;
+const REPS_STEP = 2;
+const MIN_WEIGHT_KG = 1;
+const MAX_WEIGHT_KG = 60;
+/** A bigger jump in weight waits until the reps are at their highest. */
+const BIG_JUMP = 0.15;
+
+const repsKey = (id: string) => `${id}-reps`;
+
+/** What to lift now, or undefined for an exercise without dumbbells. */
+export function weightedSet(id: string | undefined, progression: Progression): WeightedSet | undefined {
+  const weight = id ? LADDERS[id]?.weight : undefined;
+  return weight && id ? { kg: progression[id] ?? weight.startKg, reps: progression[repsKey(id)] ?? MIN_REPS } : undefined;
+}
+
+/** The stored form of the sets for next time. */
+export function storedSets(sets: Record<string, WeightedSet>): Progression {
+  return Object.fromEntries(Object.entries(sets).flatMap(([id, set]) => [[id, clampWeight(set.kg)], [repsKey(id), set.reps]]));
+}
+
+function clampWeight(kg: number): number {
+  return Math.max(MIN_WEIGHT_KG, Math.min(MAX_WEIGHT_KG, kg));
+}
+
+const weightStep = (kg: number) => (kg < 10 ? 1 : 2);
+
+/**
+ * The set for next time, aiming for 2 or 3 reps left: first more reps, then one
+ * step more weight. After a shortened training (`hold`) the weight never rises.
+ */
+export function nextSet({ kg, reps }: WeightedSet, left: RepsLeft | undefined, hold = false): WeightedSet {
+  if (!left) return { kg, reps };
+  if (left === '0-1') return reps > MIN_REPS ? { kg, reps: Math.max(MIN_REPS, reps - REPS_STEP) } : { kg: clampWeight(kg - (kg <= 10 ? 1 : 2)), reps: MIN_REPS };
+  if (reps < MAX_REPS && (left === '2-3' || hold)) return { kg, reps: Math.min(MAX_REPS, reps + REPS_STEP) };
+  if (hold) return { kg, reps };
+  if (reps < MAX_REPS && weightStep(kg) / kg > BIG_JUMP) return { kg, reps: MAX_REPS };
+  return { kg: clampWeight(kg + weightStep(kg)), reps: MIN_REPS };
+}
+
+export function kgText(id: string, kg: number): string {
+  return `${kg.toLocaleString('nl-NL')} kg${LADDERS[id]?.weight?.perHand ? ' in each hand' : ''}`;
+}
+
+/** What an exercise with dumbbells asks for today: "10" reps with "10 kg in each hand". */
+export function todaysSet(id: string | undefined, progression: Progression): { reps: string; weight: string } | undefined {
+  const set = weightedSet(id, progression);
+  return set && id ? { reps: String(set.reps), weight: kgText(id, set.kg) } : undefined;
 }

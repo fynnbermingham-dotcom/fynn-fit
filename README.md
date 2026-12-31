@@ -22,8 +22,8 @@ Google Calendar. (Dutch *hoes*: a cover, such as the one over a boat.)
   next hard erg shorter or lighter; three rows the same way move every pace by a
   second. "Keep the original" undoes it. The rules are in `src/domain/plan.ts`
   and `src/domain/adapt.ts`.
-- **Strength** without weights, or with dumbbells once you switch them on in
-  Settings, Training plan. Every exercise says what to avoid and how to make it
+- **Strength** for legs and core. Two switches in Settings, Training plan, add
+  shoulder exercises such as push-ups and rows, and dumbbells. Every exercise says what to avoid and how to make it
   easier. Afterwards you say how many reps you had left, and the app sets the
   weight for next time. The exercises are in `src/domain/exercises.ts`.
 - **No club rowing** on a club day: 60 easy minutes on the erg at home, or 45 a

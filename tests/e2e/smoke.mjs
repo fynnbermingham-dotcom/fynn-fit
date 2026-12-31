@@ -187,6 +187,8 @@ await step('strength workout step by step', async () => {
   await page.getByRole('button', { name: 'Keep the original' }).click();
   await page.locator('.board__title').filter({ hasText: 'Strength' }).waitFor();
   await page.locator('.board').first().click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/legs.png` });
   await top().getByRole('button', { name: 'Start', exact: true }).click();
   await page.waitForTimeout(1500);
   // Past the warm-up, the first exercise shows its reps and a Done button.
@@ -208,36 +210,52 @@ await step('stop without logging', async () => {
   await closeOverlays();
 });
 
-await step('dumbbells and the weight for next time', async () => {
+await step('shoulder exercises come back in steps, then dumbbells', async () => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await top().getByText('Training plan').click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/shoulder-off.png` });
+  await top().getByRole('switch', { name: 'Shoulder exercises' }).click();
   await top().getByRole('switch', { name: 'I have dumbbells' }).click();
+  await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/dumbbells-setting.png` });
   await closeOverlays();
   await tab('Today');
-  await page.getByRole('button', { name: /^Thursday/ }).click();
-  await page.locator('.board').first().click();
-  await top().getByText('10 kg in each hand').first().waitFor();
+  const openThursday = async (exercise) => {
+    await page.getByRole('button', { name: /^Thursday/ }).click();
+    await page.locator('.board').first().click();
+    await top().getByText(exercise, { exact: true }).first().waitFor();
+  };
+  const finish = async () => {
+    await page.waitForTimeout(1500);
+    await top().getByRole('button', { name: 'Skip to the next step' }).click();
+    await top().getByRole('button', { name: 'End workout' }).click();
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Finish and log' }).click();
+    await top().getByText('How many more reps could you have done?').waitFor();
+  };
+  const save = async () => {
+    await top().getByRole('button', { name: 'Save workout' }).click();
+    await page.waitForTimeout(600);
+    await closeOverlays();
+  };
+  for (const exercise of ['Push-ups, hands on a table', 'Push-ups']) {
+    await openThursday(exercise);
+    await top().getByRole('button', { name: 'Start', exact: true }).click();
+    await finish();
+    await save();
+  }
+  await openThursday('10 kg in each hand');
   await page.waitForTimeout(500);
-  await page.screenshot({ path: `${OUT}/dumbbells.png`, fullPage: true });
+  await page.screenshot({ path: `${OUT}/dumbbells.png` });
   await top().getByRole('button', { name: 'Start', exact: true }).click();
-  await page.waitForTimeout(1500);
-  await top().getByRole('button', { name: 'End workout' }).click();
-  await page.waitForTimeout(300);
-  await page.getByRole('button', { name: 'Finish and log' }).click();
-  await top().getByText('How many more reps could you have done?').waitFor();
-  await top().getByRole('radio', { name: '4–5' }).click();
-  await page.waitForTimeout(100);
-  const weight = await top().getByLabel('Goblet squats, kg next time').inputValue();
-  if (weight !== '12') throw new Error(`The weight should go up to 12, not ${weight}`);
-  await top().getByText('Weights next time').scrollIntoViewIfNeeded();
+  await finish();
+  await top().getByRole('radio', { name: '4 or more' }).click();
+  await top().getByText('Next time 12 reps with').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/weights.png` });
-  await top().getByRole('button', { name: 'Save workout' }).click();
-  await page.waitForTimeout(600);
-  await closeOverlays();
-  await page.getByRole('button', { name: /^Thursday/ }).click();
-  await page.locator('.board').first().click();
-  await top().getByText('12 kg', { exact: true }).waitFor();
+  await save();
+  await openThursday('10 kg in each hand');
+  await top().getByText('12 reps', { exact: true }).waitFor();
   await closeOverlays();
 });
 

@@ -398,11 +398,31 @@ export function PlanSettingsPage() {
         </FieldRow>
       </Group>
 
-      <Group title="Dumbbells" footer="With dumbbells, strength training uses squats, deadlifts, rows and a carry with weights. After each training the app suggests the weight for next time. Buying them? Take a pair you can adjust from about 2 to 20 kg each, in steps of 1 or 2 kg.">
+      <Group
+        title="Strength training"
+        footer={
+          plan.shoulderWork
+            ? 'With dumbbells you do deadlifts, split squats and rows with weights, and the app sets the reps and the weight for next time. Buying them? Take a pair you can adjust in steps of 2 kg or less. 2 to 20 kg each is fine to start; a pair you can extend to 30 kg lasts longer.'
+            : 'Off: legs and core only, 5 more minutes of easy rowing and no tests. Turn it on only when daily life, sleeping and rowing have been pain-free for 2 weeks. The dumbbell exercises wait for it too.'
+        }
+      >
+        <Row label="Shoulder exercises" sub="Push-ups, rows, band pull-aparts, side planks">
+          <Switch checked={plan.shoulderWork} onChange={(shoulderWork) => setPlan({ shoulderWork })} label="Shoulder exercises" />
+        </Row>
         <Row label="I have dumbbells">
           <Switch checked={prefs.equipment.includes('dumbbells')} onChange={(on) => update((current) => ({ ...current, equipment: [...current.equipment.filter((item) => item !== 'dumbbells'), ...(on ? (['dumbbells'] as const) : [])] }))} label="I have dumbbells" />
         </Row>
       </Group>
+      {plan.shoulderWork ? null : (
+        <div className="wall-note">
+          <p>
+            Sore shoulder? Keep moving your arm, but skip what hurts, and tell your coach. If rowing hurts, stop: no erg and no club that day. See your GP or physio if it isn’t easing after 2 weeks, gets worse or keeps you awake.
+          </p>
+          <p className="mt-2">
+            Get help the same day for sudden or very bad pain, an arm you can’t move, a changed shape or bad swelling, lasting pins and needles or numbness, an arm that is hot or cold, pain after a fall, or feeling feverish or ill. With chest pain or trouble breathing: call 112.
+          </p>
+        </div>
+      )}
 
       <Group title="Club rowing" footer="Club days are never planned over; a hard club session makes the next quality day lighter.">
         <div className="chips chips--wrap px-4 py-3">

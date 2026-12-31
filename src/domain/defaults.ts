@@ -21,7 +21,7 @@ export function defaultPreferences(today = todayISO()): UserFitnessPreferences {
     version: 1,
     onboarded: false,
     athlete: { weightKg: 62, heightCm: 175, maxPullUps: 9, maxPushUps: 35, asthma: true },
-    plan: { enabled: true, cycleStart: startOfWeek(today), qualityDay: 2, strengthDay: 4, clubDays: [5, 7], testKind: '2k' },
+    plan: { enabled: true, cycleStart: startOfWeek(today), qualityDay: 2, strengthDay: 4, clubDays: [5, 7], testKind: '2k', shoulderWork: false },
     adapt: { changes: [], keep: [] },
     windows: {
       weekdayMorning: { enabled: true, start: '06:15', end: '07:15' },
@@ -136,6 +136,7 @@ export function normalizePreferences(raw: unknown, today = todayISO()): UserFitn
       strengthDay: weekday(plan.strengthDay, base.plan.strengthDay),
       clubDays: Array.isArray(plan.clubDays) ? plan.clubDays.map((day) => weekday(day, 5)).filter((day, index, list) => list.indexOf(day) === index) : base.plan.clubDays,
       testKind: plan.testKind === '30min' ? '30min' : '2k',
+      shoulderWork: bool(plan.shoulderWork, base.plan.shoulderWork),
     },
     adapt: adaptOf(raw.adapt),
     windows: {

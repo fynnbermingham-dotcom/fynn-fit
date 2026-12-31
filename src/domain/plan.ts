@@ -12,7 +12,7 @@
  */
 import { changesSinceTest, findPattern, isHardFeel, judgeSession, paceShift, qualityChange, shortenWorkout, votesFor, type ChangeReason, type QualityChange } from './adapt';
 import { addDays, daysBetween, formatDayMonth, parseISODate, startOfWeek, weekdayName, weekdayOf } from './dates';
-import { STRENGTH_DAY } from './exercises';
+import { STRENGTH_DAY, type StrengthKind } from './exercises';
 import { DEFAULT_TWO_K_SPLIT } from './workout';
 import {
   buildTemplate,
@@ -229,7 +229,11 @@ export interface StrengthToday {
   /** Very sore: the exercises that load these parts are left out. */
   sore?: readonly SoreArea[];
   lighter?: boolean;
-  dumbbells?: boolean;
+  kind?: StrengthKind;
+  /** More than three weeks without strength. */
+  gap?: boolean;
+  /** The first training with dumbbells. */
+  first?: boolean;
 }
 
 /** Thursday: strength circuit, then easy erg. */
@@ -239,35 +243,41 @@ export function strengthEasySession(
   progression: Progression,
   split = DEFAULT_TWO_K_SPLIT,
   short = false,
-  { sore = [], lighter = false, dumbbells = false }: StrengthToday = {},
+  { sore = [], lighter = false, gap = false, first = false, kind = 'body' }: StrengthToday = {},
 ): WorkoutTemplate {
+  const day = STRENGTH_DAY[kind];
   const light = week === 4;
-  const fewer = short || light || lighter;
-  const rounds = fewer ? 2 : season === 'summer' ? 2 : 3;
-  const finisherRounds = fewer ? 1 : 2;
-  const easyMinutes = short ? 12 : 25;
+  const rounds = short || light || lighter || gap || first || season === 'summer' ? 2 : 3;
+  // Fewer rounds leave room for rowing, but not on a day that should be lighter.
+  const easyMinutes = short ? 12 : (gap || first || season === 'summer') && !lighter ? 30 : day.ergMin;
+  const warmupMinutes = short ? 3 : 5;
   const skip = new Set(sore.flatMap((area) => LOADS[area]));
-  const exercises = STRENGTH_DAY[dumbbells ? 'dumbbells' : 'body'];
-  const steps = (ids: readonly string[]) => ids.filter((id) => !skip.has(id)).map((id) => ladderStep(id, progression));
-  const circuit = steps(exercises.circuit);
-  const finisher = steps(exercises.finisher);
+  // Holding weights is too much for a sore back or arms, but the split squat without them is fine.
+  const allowed = (ids: readonly string[]) => ids.map((id) => (id === 'db-split-squat' && skip.has(id) ? 'split-squat' : id)).filter((id) => !skip.has(id));
+  const block = (title: string, ids: readonly string[], times: number, pause: number): BlockDef[] => {
+    const steps = allowed(ids).map((id) => ladderStep(id, progression));
+    return steps.length ? [{ title, rounds: times, restBetweenRoundsSec: pause, steps }] : [];
+  };
   return buildTemplate(
     {
-      id: `plan-strength-${season}-w${week}-${dumbbells ? 'db' : 'body'}${lighter ? '-lighter' : ''}${sore.map((area) => `-no-${area}`).join('')}${short ? '-short' : ''}`,
+      id: `plan-strength-${season}-w${week}-${kind}${first ? '-first' : ''}${gap ? '-gap' : ''}${lighter ? '-lighter' : ''}${sore.map((area) => `-no-${area}`).join('')}${short ? '-short' : ''}`,
       title: short ? 'Short strength + easy erg' : 'Strength + easy erg',
-      summary: `${circuit.length ? rounds : finisherRounds} ${circuit.length || finisherRounds > 1 ? 'rounds' : 'round'} of strength, then ${easyMinutes}′ zone 2`,
+      summary: `${rounds} rounds of strength and ${easyMinutes}′ zone 2`,
       description:
-        'Stop each set 2 to 3 reps before failure. Stop an exercise straight away when something hurts.',
+        kind === 'db'
+          ? 'Stop each set 2 to 3 reps before failure. Check the locks before every set, breathe out on the way up and put the weights down softly. Something hurts? Stop that exercise for today.'
+          : 'Stop each set 2 to 3 reps before failure. Something hurts? Stop that exercise for today.',
       modality: 'calisthenics',
       modalities: ['calisthenics', 'erg'],
       intensity: 'moderate',
       focus: ['strength', 'aerobic', 'full-body'],
       muscleGroups: ['chest', 'back', 'shoulders', 'legs', 'glutes', 'core'],
-      equipment: dumbbells ? ['mat', 'chair', 'dumbbells'] : ['mat', 'bands', 'chair'],
+      equipment: kind === 'legs' ? ['mat', 'chair'] : kind === 'db' ? ['mat', 'bands', 'chair', 'table', 'dumbbells'] : ['mat', 'bands', 'chair', 'table'],
       blocks: [
-        ...(circuit.length ? [{ title: 'Strength circuit', rounds, restBetweenRoundsSec: 60, steps: circuit }] : []),
-        ...(finisher.length ? [{ title: 'Core and calves', rounds: finisherRounds, restBetweenRoundsSec: 30, steps: finisher }] : []),
-        { title: 'Easy erg', steps: [row(easyMinutes, 'zone2', [18, 20], 'Zone 2 row')] },
+        { title: 'Warm-up', steps: [row(warmupMinutes, 'zone2', [18, 20], 'Easy row', 'warmup')] },
+        ...day.parts.flatMap((part) => block(part.title, part.exercises, part.rounds ?? rounds, 60)),
+        ...block('Finisher', day.finisher, short ? 1 : day.finisherRounds, 30),
+        { title: 'Easy erg', steps: [row(easyMinutes - warmupMinutes, 'zone2', [18, 20], 'Zone 2 row')] },
       ],
       source: 'plan',
       plan: { role: short ? 'short' : 'strength-easy', season, cycleWeek: week, light },
@@ -401,11 +411,11 @@ export function planSessionById(id: string, progression: Progression, split: num
   if (id === 'plan-brisk-45') return briskSession(split);
   const easy = /^plan-easy-(30|45|60)$/.exec(id);
   if (easy) return easySession(Number(easy[1]) as 30 | 45 | 60, split);
-  const match = /^plan-(quality|strength)-(winter|preseason|summer)-w([1-4])(?:-(body|db))?(-short)?$/.exec(id);
+  const match = /^plan-(quality|strength)-(winter|preseason|summer)-w([1-4])(?:-(legs|return|floor|body|db))?(-short)?$/.exec(id);
   if (match) {
     const season = match[2] as Season;
     const week = Number(match[3]) as CycleWeek;
-    return match[1] === 'quality' ? qualitySession(season, week, split) : strengthEasySession(season, week, progression, split, Boolean(match[5]), { dumbbells: match[4] === 'db' });
+    return match[1] === 'quality' ? qualitySession(season, week, split) : strengthEasySession(season, week, progression, split, Boolean(match[5]), { kind: match[4] as StrengthKind | undefined });
   }
   const short = /^plan-quality-short-(winter|preseason|summer)$/.exec(id);
   return short ? shortQualitySession(short[1] as Season, split) : undefined;
@@ -650,7 +660,8 @@ function qualityKind(inputs: PlanInputs, date: ISODate): 'test' | 'light' | 'har
   const light = cycleWeekOn(inputs, date) === 4;
   // The first normal week after two easy ones is a good moment too.
   const fresh = light || fridayBlock(inputs, date)?.easy === false;
-  if (sinceTest !== undefined && !hardSundayBefore(inputs, date) && ((sinceTest >= 8 && fresh) || sinceTest >= 11)) return 'test';
+  // An all-out test waits until the shoulders are fine.
+  if (inputs.prefs.plan.shoulderWork && sinceTest !== undefined && !hardSundayBefore(inputs, date) && ((sinceTest >= 8 && fresh) || sinceTest >= 11)) return 'test';
   return light ? 'light' : 'hard';
 }
 
@@ -765,7 +776,27 @@ export function restText(health: Health | undefined): string {
   return 'No training today.';
 }
 
-const hasDumbbells = (inputs: PlanInputs) => inputs.prefs.equipment.includes('dumbbells');
+const KIND_OF_ID = /^plan-strength-[a-z]+-w\d-(legs|return|floor|body|db)/;
+
+/** Which strength day fits: legs only, the first one with the shoulders again, or the whole circuit. */
+function strengthVersion(inputs: PlanInputs, date: ISODate): Pick<StrengthToday, 'kind' | 'first'> {
+  const { prefs, sessions } = inputs;
+  if (!prefs.plan.shoulderWork) return { kind: 'legs' };
+  const kinds = sessions
+    .filter((session) => session.date < date)
+    // The list is newest first, also for two in the same minute.
+    .reverse()
+    .sort((a, b) => a.startedAtMs - b.startedAtMs)
+    .flatMap((session) => KIND_OF_ID.exec(session.templateId ?? '')?.[1] ?? []);
+  if (kinds.length === 0 || kinds.at(-1) === 'legs') return { kind: 'return' };
+  if (kinds.at(-1) === 'return') return { kind: 'floor' };
+  if (!prefs.equipment.includes('dumbbells')) return { kind: 'body' };
+  if (kinds.includes('db')) return { kind: 'db' };
+  // New exercises make you sore: not in the week of a race or a test.
+  const monday = startOfWeek(date);
+  const race = [...(inputs.raceDates ?? [])].some((day) => startOfWeek(day) === monday);
+  return race || qualityKind(inputs, qualityDateOfWeek(prefs, date)) === 'test' ? { kind: 'body' } : { kind: 'db', first: true };
+}
 
 /** The version for a short free slot, or undefined when the workout is short already. */
 export function shortVersion(inputs: PlanInputs, plan: DayPlan): WorkoutTemplate | undefined {
@@ -773,7 +804,7 @@ export function shortVersion(inputs: PlanInputs, plan: DayPlan): WorkoutTemplate
   if (template?.plan?.role === 'easy') return plan.role === 'club' ? undefined : easySession(30, split);
   if (template?.plan?.role === 'strength-easy') {
     const ready = readinessFor(inputs.readiness, plan.date);
-    return strengthEasySession(plan.season, plan.cycleWeek, inputs.progression, split, true, { sore: soreAreas(ready, 2), lighter: dayLoad(ready, 'strength') === 'lighter' || strengthLongAgo(inputs, plan.date), dumbbells: hasDumbbells(inputs) });
+    return strengthEasySession(plan.season, plan.cycleWeek, inputs.progression, split, true, { sore: soreAreas(ready, 2), lighter: dayLoad(ready, 'strength') === 'lighter', gap: strengthLongAgo(inputs, plan.date), ...strengthVersion(inputs, plan.date) });
   }
   return template?.intensity === 'hard' || template?.intensity === 'max' ? shortQualitySession(plan.season, split) : undefined;
 }
@@ -837,7 +868,7 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
   }
 
   if (change) {
-    const original = role === 'quality' ? originalQuality(inputs, date, split) : strengthEasySession(season, cycleWeek, inputs.progression, split, false, { dumbbells: hasDumbbells(inputs) });
+    const original = role === 'quality' ? originalQuality(inputs, date, split) : strengthEasySession(season, cycleWeek, inputs.progression, split, false, strengthVersion(inputs, date));
     const adapted = easySession(45, split);
     base.change = { ...change, kind: 'easy', kept, original, adapted };
     if (!kept) {
@@ -898,9 +929,10 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
   if (role === 'strength-easy') {
     const sore = soreAreas(ready, 2);
     const longAgo = strengthLongAgo(inputs, date);
-    base.template = strengthEasySession(season, cycleWeek, inputs.progression, split, false, { sore, lighter: load === 'lighter' || longAgo, dumbbells: hasDumbbells(inputs) });
+    const version = strengthVersion(inputs, date);
+    base.template = strengthEasySession(season, cycleWeek, inputs.progression, split, false, { sore, lighter: load === 'lighter', gap: longAgo, ...version });
     if (sore.length || load === 'lighter') base.template = byCheck(base.template);
-    if (!base.template.blocks.some((block) => block.steps.some((step) => step.kind === 'exercise'))) base.template = readinessEasySession(split);
+    if (new Set(base.template.blocks.flatMap((block) => block.steps.flatMap((step) => step.exerciseId ?? []))).size < 2) base.template = readinessEasySession(split);
     if (sore.length || load === 'lighter') {
       applied.push('readiness');
       const text = [
@@ -909,7 +941,10 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
       ];
       notes.push({ rule: 'readiness', tone: 'info', text: text.filter(Boolean).join(' ') });
     }
-    if (longAgo) notes.push({ rule: 'progression', tone: 'info', text: 'Your last strength training was more than three weeks ago, so start with 2 rounds.' });
+    if (longAgo) notes.push({ rule: 'progression', tone: 'info', text: `Your last strength training was more than three weeks ago, so start with 2 rounds.${version.kind === 'db' ? ' After more than six weeks, take one weight step less.' : ''}` });
+    if (version.kind === 'return') notes.push({ rule: 'progression', tone: 'info', text: 'First time with push-ups and rows again: 2 rounds of the easiest version. If your shoulder hurts today or tomorrow, turn shoulder exercises off again in Settings.' });
+    if (version.kind === 'floor') notes.push({ rule: 'progression', tone: 'info', text: 'Normal push-ups and table rows today. If your shoulder hurts today or tomorrow, turn shoulder exercises off again in Settings.' });
+    if (version.first) notes.push({ rule: 'progression', tone: 'info', text: 'First time with dumbbells: 2 rounds, and stop with at least 4 reps left. Could you have done 6 or more extra? Take one step more in the next round.' });
     applied.push('progression');
     const qualityDate = qualityDateOfWeek(prefs, date);
     if (qualityDate < date && !qualityDone(inputs, date)) {
