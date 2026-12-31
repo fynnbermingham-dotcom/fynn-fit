@@ -51,6 +51,9 @@ export type PageRoute =
   | { name: 'importMeal'; target?: LogTarget }
   | { name: 'product'; productId: string }
   | { name: 'productEdit'; productId?: string; duplicateOf?: string; barcode?: string }
+  | { name: 'myMeals' }
+  /** Build a new standard meal, or edit one. */
+  | { name: 'mealEdit'; productId?: string }
   | { name: 'nutrient'; nutrient: NutrientKey }
   | { name: 'goals' }
   | { name: 'units' }

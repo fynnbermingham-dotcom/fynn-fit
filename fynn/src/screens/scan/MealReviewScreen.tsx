@@ -3,7 +3,8 @@ import { addToTotals, scaleAmounts } from '@/domain/calc';
 import { MEAL_LABELS, mealForTime, todayISO } from '@/domain/dates';
 import { newId } from '@/domain/ids';
 import { KJ_PER_KCAL } from '@/domain/nutrients';
-import type { CustomNutrientAmount, FoodProduct, LoggedEntry, NutrientAmounts, NutrientTotals } from '@/domain/types';
+import { sumAmounts } from '@/domain/recipe';
+import type { FoodProduct, LoggedEntry, NutrientTotals } from '@/domain/types';
 import { currencySymbol, formatNumber, roundTo } from '@/domain/units';
 import type { MealItemDraft } from '@/services/ai';
 import { AI_SCANNING_ENABLED } from '@/services/features';
@@ -31,24 +32,6 @@ const CONFIDENCE_LABEL = { high: 'Clear', medium: 'Estimate', low: 'Rough guess'
 function scaled(item: ItemState) {
   const ratio = item.draft.amount > 0 && item.amount !== undefined ? item.amount / item.draft.amount : 1;
   return scaleAmounts(item.draft.nutrients, ratio);
-}
-
-/** Adds up the amounts of several items, for a meal saved as one food. */
-function sumAmounts(list: readonly NutrientAmounts[]): NutrientAmounts {
-  const values: NutrientAmounts['values'] = {};
-  const custom: CustomNutrientAmount[] = [];
-  for (const amounts of list) {
-    for (const [key, amount] of Object.entries(amounts.values) as [keyof NutrientAmounts['values'], number | undefined][]) {
-      if (amount === undefined) continue;
-      values[key] = roundTo((values[key] ?? 0) + amount, 4);
-    }
-    for (const item of amounts.custom) {
-      const existing = custom.find((entry) => entry.id === item.id);
-      if (existing) existing.amount = roundTo(existing.amount + item.amount, 4);
-      else custom.push({ ...item });
-    }
-  }
-  return { values, custom };
 }
 
 export function MealReviewScreen({ route }: { route: MealReviewRoute }) {

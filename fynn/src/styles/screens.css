@@ -353,6 +353,63 @@
   font-weight: 600;
 }
 
+.breakfast-btn__title,
+.breakfast-btn__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What is in the breakfast may take two lines. */
+.breakfast-btn:not(.breakfast-btn--small) .breakfast-btn__meta {
+  white-space: normal;
+}
+
+/* The user's own meals, two in a row under the breakfast. */
+.my-meals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.breakfast-btn--small {
+  gap: 10px;
+  min-height: 56px;
+  padding-right: 10px;
+}
+
+.breakfast-btn--small .breakfast-btn__emoji {
+  width: 40px;
+  font-size: 23px;
+  line-height: 40px;
+}
+
+.breakfast-btn--small .breakfast-btn__title {
+  font-size: 15px;
+}
+
+.breakfast-btn--new {
+  justify-content: center;
+}
+
+/* Choosing a picture for a meal. */
+.emoji-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.emoji-row__btn {
+  min-height: 48px;
+  border-radius: var(--radius-control);
+  background: var(--steel);
+  font-size: 24px;
+}
+
+.emoji-row__btn[aria-pressed='true'] {
+  background: var(--mustard);
+}
+
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

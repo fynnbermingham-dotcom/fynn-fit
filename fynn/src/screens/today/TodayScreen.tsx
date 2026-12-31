@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AI_SCANNING_ENABLED } from '@/services/features';
-import { BREAKFAST_ID, createStandardBreakfast, hasStandardBreakfast } from '@/data/standardBreakfast';
+import { BREAKFAST_ID, currentBreakfast, hasStandardBreakfast } from '@/data/standardBreakfast';
 import { defaultPortion, defaultPortionEnergy, goalProgress } from '@/domain/calc';
 import {
   addDays,
@@ -16,6 +16,7 @@ import {
 } from '@/domain/dates';
 import { groupByMeal, summarizeRange } from '@/domain/insights';
 import { KJ_PER_KCAL } from '@/domain/nutrients';
+import { describeRecipe } from '@/domain/recipe';
 import { MEAL_TYPES, type FoodProduct, type MealType, type NutrientKey } from '@/domain/types';
 import { formatMoney, formatNumber } from '@/domain/units';
 import { backupDue, snoozeBackupReminder } from '@/services/backupReminder';
@@ -31,6 +32,7 @@ import {
   useToday,
 } from '@/state/selectors';
 import { useApp } from '@/state/store';
+import { ownMeals } from '@/screens/meals/MyMealsPage';
 import { toast } from '@/state/toast';
 import { KitchenScale, MeterRow, SauceBottle } from '@/ui/charts';
 import { Banner, Segmented } from '@/ui/controls';
@@ -375,35 +377,82 @@ function MealsCard({ date, meal, onMealChange }: { date: ISODate; meal: MealType
 }
 
 // ---------------------------------------------------------------------------
-// The same breakfast every morning, in one tap
+// Standard meals: the breakfast and the user's own, each in one tap
 // ---------------------------------------------------------------------------
 
-function BreakfastButton({ date }: { date: ISODate }) {
-  const saved = useProductMap().get(BREAKFAST_ID);
+function MyMeals({ date }: { date: ISODate }) {
+  const products = useApp((state) => state.products);
   const energyUnit = useApp((state) => state.settings.energyUnit);
-  const added = hasStandardBreakfast(useDayEntries(date));
-  const breakfast = useMemo(() => saved ?? createStandardBreakfast(), [saved]);
-  const energy = (defaultPortionEnergy(breakfast) ?? 0) * (energyUnit === 'kJ' ? KJ_PER_KCAL : 1);
+  const entries = useDayEntries(date);
+  const added = hasStandardBreakfast(entries);
+  const { breakfast, meals } = useMemo(
+    () => ({
+      breakfast: currentBreakfast(products.find((product) => product.id === BREAKFAST_ID)),
+      meals: ownMeals(products),
+    }),
+    [products],
+  );
+  const energy = (product: FoodProduct) =>
+    `${formatNumber((defaultPortionEnergy(product) ?? 0) * (energyUnit === 'kJ' ? KJ_PER_KCAL : 1), 0)} ${energyUnit}`;
 
-  const add = () => {
-    const state = useApp.getState();
+  const add = (product: FoodProduct, meal: MealType) => {
     haptic('success');
-    quickLog(saved ?? state.saveProduct(breakfast), 'breakfast', date);
+    quickLog(product, meal, date);
+  };
+  const addBreakfast = () => {
+    const state = useApp.getState();
+    const saved = state.products.includes(breakfast);
+    add(saved ? breakfast : state.saveProduct(breakfast), 'breakfast');
   };
 
   return (
-    <button type="button" className="breakfast-btn" disabled={added} onClick={add}>
-      <span className="breakfast-btn__emoji" aria-hidden="true">
-        {breakfast.emoji ?? '🥣'}
-      </span>
-      <span className="breakfast-btn__text">
-        <span className="breakfast-btn__title">{added ? 'Breakfast added' : 'Add breakfast'}</span>
-        <span className="breakfast-btn__meta">
-          {[breakfast.serving.label, `${formatNumber(energy, 0)} ${energyUnit}`].filter(Boolean).join(' · ')}
+    <section aria-label="My meals" className="stack stack--tight">
+      <div className="section-head">
+        <h2 className="section-title">My meals</h2>
+        <button type="button" className="card__link" onClick={() => navigate.push({ name: 'myMeals' })}>
+          Edit
+        </button>
+      </div>
+      <button type="button" className="breakfast-btn" disabled={added} onClick={addBreakfast}>
+        <span className="breakfast-btn__emoji" aria-hidden="true">
+          {breakfast.emoji ?? '🥣'}
         </span>
-      </span>
-      <Icon name={added ? 'check' : 'plus'} size={24} strokeWidth={2.6} />
-    </button>
+        <span className="breakfast-btn__text">
+          <span className="breakfast-btn__title">{added ? 'Breakfast added' : 'Add breakfast'}</span>
+          <span className="breakfast-btn__meta">
+            {[energy(breakfast), breakfast.recipe ? describeRecipe(breakfast.recipe.items) : undefined].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+        <Icon name={added ? 'check' : 'plus'} size={24} strokeWidth={2.6} />
+      </button>
+      <div className="my-meals">
+        {meals.map((product) => (
+          <button
+            key={product.id}
+            type="button"
+            className="breakfast-btn breakfast-btn--small"
+            aria-label={`Add ${product.name} to ${MEAL_LABELS[product.recipe.meal].toLowerCase()}`}
+            onClick={() => add(product, product.recipe.meal)}
+          >
+            <span className="breakfast-btn__emoji" aria-hidden="true">
+              {product.emoji ?? '🍽️'}
+            </span>
+            <span className="breakfast-btn__text">
+              <span className="breakfast-btn__title">{product.name}</span>
+              <span className="breakfast-btn__meta">{energy(product)}</span>
+            </span>
+          </button>
+        ))}
+        <button
+          type="button"
+          className="breakfast-btn breakfast-btn--small breakfast-btn--new"
+          onClick={() => navigate.push({ name: 'mealEdit' })}
+        >
+          <Icon name="plus" size={22} strokeWidth={2.6} />
+          <span className="breakfast-btn__title">New meal</span>
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -415,8 +464,8 @@ function QuickLogRow({ date, meal }: { date: ISODate; meal: MealType }) {
   const products = useApp((state) => state.products);
   const energyUnit = useApp((state) => state.settings.energyUnit);
   const suggestions = useMemo(() => {
-    // The standard breakfast has a button of its own.
-    const others = products.filter((product) => product.id !== BREAKFAST_ID);
+    // Standard meals have buttons of their own.
+    const others = products.filter((product) => product.id !== BREAKFAST_ID && !product.recipe);
     const favorites = others.filter((product) => product.favorite);
     const recent = others
       .filter((product) => product.lastLoggedAt && !product.favorite)
@@ -721,7 +770,7 @@ export function TodayScreen() {
         <BackupNotice />
         <DemoNotice />
         <ScalePanel date={date} />
-        <BreakfastButton date={date} />
+        <MyMeals date={date} />
         <QuickLogRow date={date} meal={meal} />
         <div className={AI_SCANNING_ENABLED ? 'quick-actions' : 'quick-actions quick-actions--4'}>
           <button

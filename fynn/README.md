@@ -9,6 +9,8 @@ as a Progressive Web App, so it opens full screen and works offline.
 
 - **Today**: a kitchen scale with the calories left, macro bottles,
   one-tap re-logging, a receipt per meal, a watch list of nutrients with limit warnings, and daily and weekly spending.
+- **My meals**: put your foods together into a standard meal and add it from Today in
+  one tap. The breakfast button is one of them.
 - **Scan**: barcodes, looked up in Open Food Facts. Unknown products are
   typed in once from the label and remembered.
 - **Meal from Claude**: send a meal photo to Claude in a chat, paste the

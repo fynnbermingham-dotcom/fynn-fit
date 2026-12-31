@@ -30,8 +30,11 @@ import {
   type ProductSource,
   type ServingInfo,
   type Settings,
+  type Recipe,
+  type RecipeItem,
 } from './types';
 import { newId } from './ids';
+import { MAX_RECIPE_ITEMS } from './recipe';
 
 const MAX_AMOUNT = 1e7;
 /** Thumbnails are small; anything far larger is not something we wrote. */
@@ -224,7 +227,26 @@ export function sanitizeProduct(value: unknown, now: string = new Date().toISOSt
   if (typeof value.lastLoggedAt === 'string' && !Number.isNaN(Date.parse(value.lastLoggedAt))) {
     product.lastLoggedAt = value.lastLoggedAt;
   }
+  const recipe = sanitizeRecipe(value.recipe, now);
+  if (recipe) product.recipe = recipe;
   return product;
+}
+
+/** The foods in a standard meal. Undefined unless every part can be read. */
+function sanitizeRecipe(value: unknown, now: string): Recipe | undefined {
+  if (!isRecord(value) || !Array.isArray(value.items)) return undefined;
+  if (value.items.length === 0 || value.items.length > MAX_RECIPE_ITEMS) return undefined;
+  const items: RecipeItem[] = [];
+  for (const raw of value.items) {
+    if (!isRecord(raw) || !isRecord(raw.food)) return undefined;
+    // A food in a meal is never a meal with parts itself.
+    const food = sanitizeProduct({ ...raw.food, recipe: undefined }, now);
+    const quantity = asAmount(raw.quantity);
+    const unit = oneOf(raw.unit, ENTRY_UNITS);
+    if (!food || !quantity || !unit) return undefined;
+    items.push({ food, quantity, unit });
+  }
+  return { meal: sanitizeMeal(value.meal) ?? 'snacks', items };
 }
 
 // ---------------------------------------------------------------------------
