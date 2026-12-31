@@ -385,3 +385,14 @@
     animation: none !important;
   }
 }
+
+/* --- Help over the workout ------------------------------------------------------ */
+.course__help {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 0.6);
+}

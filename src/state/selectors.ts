@@ -1,8 +1,8 @@
 /** Derived data for the screens, memoised on the store slices they use. */
 import { useMemo } from 'react';
 import { classifyEvents, looksLikeRace } from '@/domain/classify';
-import { dateOfMs } from '@/domain/dates';
-import { cycleWeekFor, currentTwoKSplit, seasonFor, trainingSplit } from '@/domain/plan';
+import { dateOfMs, todayISO } from '@/domain/dates';
+import { currentTwoKSplit, trainingSplit } from '@/domain/plan';
 import { withoutRuns } from '@/domain/stats';
 import { recommendDay, type DayRecommendations, type RecommendInputs } from '@/domain/recommend';
 import type { ClassifiedEvent, ISODate } from '@/domain/types';
@@ -28,7 +28,7 @@ export function useRecommendInputs(): RecommendInputs {
   return useMemo(() => {
     const raceDates = new Set<ISODate>();
     for (const event of events) if (event.kind === 'club' && looksLikeRace(event.title)) raceDates.add(dateOfMs(event.startMs));
-    return { prefs, sessions, tests, readiness, progression, scheduled, nowMs, events, raceDates };
+    return { today: todayISO(nowMs), prefs, sessions, tests, readiness, progression, scheduled, nowMs, events, raceDates };
   }, [prefs, sessions, tests, readiness, progression, scheduled, nowMs, events]);
 }
 
@@ -48,9 +48,4 @@ export function useTrainingSplit(): number {
   const prefs = useApp((state) => state.prefs);
   const tests = useApp((state) => state.tests);
   return useMemo(() => trainingSplit(prefs, tests), [prefs, tests]);
-}
-
-export function useCycle(date: ISODate) {
-  const cycleStart = useApp((state) => state.prefs.plan.cycleStart);
-  return useMemo(() => ({ season: seasonFor(date), cycleWeek: cycleWeekFor(date, cycleStart) }), [date, cycleStart]);
 }

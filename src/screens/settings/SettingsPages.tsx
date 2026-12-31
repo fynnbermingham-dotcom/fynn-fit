@@ -445,7 +445,7 @@ export function PlanSettingsPage() {
           ))}
         </ul>
         <p className="text-[14px] text-ink-2">
-          Rules: slept badly, ill or asthma symptoms → an easy 30 minutes instead (the hard set never moves to {weekdayName(plan.strengthDay)}). A harder row than planned, or hard club rowing → a shorter or lighter {weekdayName(plan.qualityDay)}. Three rows the same way → every pace moves 1 second. A test every 8–10 weeks resets every pace.
+          Rules: hard club rowing on Friday → two easy weeks at home without strength, then a normal week. Another hard row → the next strength training becomes an easy row. A harder row than planned, or a hard Sunday → a shorter or lighter {weekdayName(plan.qualityDay)}. The daily check can make a day shorter, easy or a rest day; a missed hard set never moves to another day. Three rows the same way → every pace moves 1 second. A test every 8–10 weeks resets every pace.
         </p>
       </section>
     </Page>

@@ -328,19 +328,29 @@ button.board:active {
   min-height: 44px;
 }
 
-.tag-btn {
-  min-height: 46px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: var(--wall-dark);
-  color: var(--cream);
-  font-size: 15px;
-  font-weight: 700;
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.tag-btn[aria-pressed='true'] {
-  background: var(--cream);
-  color: var(--ink);
+.chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.chip--level {
+  min-width: 72px;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--tint-fill);
+  color: var(--on-tint);
 }
 
 /* --- The week ------------------------------------------------------------------ */

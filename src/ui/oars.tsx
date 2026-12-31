@@ -52,7 +52,8 @@ export function OarRack({ date, onSelect }: { date: ISODate; onSelect(date: ISOD
       weekDays(startOfWeek(date)).map((day) => {
         const logged = sessions.find((session) => session.date === day);
         const planned = inputs.scheduled.find((item) => item.date === day && item.status === 'planned');
-        const kind = logged ? oarForModality(logged.modality) : planned ? oarForModality(planned.template.modality) : oarForRole(planDay(inputs, day).role);
+        const { role, template } = planDay(inputs, day);
+        const kind = logged ? oarForModality(logged.modality) : planned ? oarForModality(planned.template.modality) : template ? oarForModality(template.modality) : oarForRole(role);
         return { day, kind, done: Boolean(logged) };
       }),
     [date, inputs, sessions],

@@ -4,7 +4,7 @@
  * calendar, and returns the best time for the plan session.
  */
 import { addDays, atTime, dateOfMs, minutesOfDay, parseHHMM, todayISO } from './dates';
-import { changeText, planDay, shortQualitySession, strengthEasySession, type DayPlan, type PlanInputs } from './plan';
+import { changeText, planDay, readinessFor, shortVersion, type DayPlan, type PlanInputs } from './plan';
 import { findFreeSlots, mealTooClose, placeInSlot, type Interval } from './slots';
 import type {
   ClassifiedEvent,
@@ -49,7 +49,7 @@ export interface RecommendInputs extends PlanInputs {
   nowMs: number;
 }
 
-const PLAN_ROLES = new Set(['quality', 'strength-easy', 'test', 'readiness-easy', 'short']);
+const PLAN_ROLES = new Set(['quality', 'strength-easy', 'test', 'readiness-easy', 'easy', 'short']);
 const HARD: ReadonlySet<Intensity> = new Set(['hard', 'max']);
 
 const isHard = (intensity: Intensity | undefined) => intensity !== undefined && HARD.has(intensity);
@@ -127,13 +127,16 @@ function placePlanSession(
 export function recommendDay(inputs: RecommendInputs, date: ISODate): DayRecommendations {
   const plan = planDay(inputs, date);
   const today = todayISO(inputs.nowMs);
-  const dayEvents = eventsOn(inputs.events, date);
+  // Club rowing that is not happening leaves its time free.
+  const noClub = readinessFor(inputs.readiness, date)?.noClub === true;
+  const events = noClub ? inputs.events.filter((event) => event.kind !== 'club' || dateOfMs(event.startMs) !== date) : inputs.events;
+  const dayEvents = eventsOn(events, date);
   const slots = findFreeSlots(
-    inputs.events,
+    events,
     date,
     inputs.prefs,
     date === today ? inputs.nowMs : undefined,
-    unsyncedBusy(inputs.scheduled, inputs.events, date),
+    unsyncedBusy(inputs.scheduled, events, date),
   );
 
   const scheduled = inputs.scheduled.find(
@@ -169,18 +172,13 @@ export function recommendDay(inputs: RecommendInputs, date: ISODate): DayRecomme
 
   if (needsPlanSession && plan.template) {
     const reasons = [
-      plan.role === 'quality' ? 'Your quality day in the plan' : 'Your strength + easy day in the plan',
+      plan.role === 'club' ? 'No club rowing today, so an erg at home' : plan.role === 'quality' ? 'Your quality day in the plan' : 'Your strength + easy day in the plan',
       ...plan.notes.filter((note) => note.rule === 'readiness' || note.rule === 'test-due').map((note) => note.text),
       ...(plan.change && !plan.change.kept ? [changeText(plan.change, date, today)] : []),
     ];
     let options = placePlanSession(inputs, plan.template, slots, dayEvents, reasons);
     if (options.length === 0 && plan.template.plan?.role !== 'readiness-easy') {
-      const short =
-        plan.role === 'quality'
-          ? plan.template.intensity === 'hard' || plan.template.intensity === 'max'
-            ? shortQualitySession(plan.season, plan.twoKSplitSec)
-            : undefined
-          : strengthEasySession(plan.season, plan.cycleWeek, inputs.progression, plan.twoKSplitSec, true);
+      const short = shortVersion(inputs, plan);
       if (short) {
         const longest = Math.max(0, ...slots.map((slot) => slot.minutes));
         options = placePlanSession(inputs, short, slots, dayEvents, [
@@ -199,12 +197,7 @@ export function recommendDay(inputs: RecommendInputs, date: ISODate): DayRecomme
       // The full session landed outside the preferred part of the day: offer
       // the short version there as well.
       if (best.slot.part !== inputs.prefs.preferredTime && best.template.plan?.role !== 'short') {
-        const short =
-          plan.role === 'quality' && isHard(plan.template.intensity)
-            ? shortQualitySession(plan.season, plan.twoKSplitSec)
-            : plan.role === 'strength-easy' && plan.template.plan?.role === 'strength-easy'
-              ? strengthEasySession(plan.season, plan.cycleWeek, inputs.progression, plan.twoKSplitSec, true)
-              : undefined;
+        const short = plan.role === 'club' ? undefined : shortVersion(inputs, plan);
         const preferredSlots = slots.filter((slot) => slot.part === inputs.prefs.preferredTime);
         const option = short ? placePlanSession(inputs, short, preferredSlots, dayEvents, ['Shorter version that fits your preferred time'])[0] : undefined;
         if (option) result.alternatives = [{ ...option, kind: 'alternative' as const }, ...result.alternatives].slice(0, 2);

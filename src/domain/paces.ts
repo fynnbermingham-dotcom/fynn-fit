@@ -7,6 +7,7 @@ import type { PaceZone, TestKind } from './types';
 /** Seconds per 500 m added to the 2k split, as [fastest, slowest]. */
 export const ZONE_OFFSETS: Record<PaceZone, readonly [number, number]> = {
   zone2: [20, 27],
+  steady: [17, 20],
   threshold: [10, 13],
   vo2: [4, 7],
   race: [-2, 1],
@@ -14,6 +15,7 @@ export const ZONE_OFFSETS: Record<PaceZone, readonly [number, number]> = {
 
 export const ZONE_LABEL: Record<PaceZone, string> = {
   zone2: 'Zone 2',
+  steady: 'Steady',
   threshold: 'Threshold',
   vo2: 'VO2',
   race: 'Race pace',
@@ -21,10 +23,14 @@ export const ZONE_LABEL: Record<PaceZone, string> = {
 
 export const ZONE_FEEL: Record<PaceZone, string> = {
   zone2: 'Easy: you can speak in full sentences',
+  steady: 'Steady: you can still talk, in short sentences',
   threshold: 'Comfortably hard: short phrases only',
   vo2: 'Hard: about 90% of max heart rate',
   race: '2k effort',
 };
+
+/** Endurance rowing, not a hard piece. */
+export const isEasyZone = (zone: PaceZone): boolean => zone === 'zone2' || zone === 'steady';
 
 export interface PaceRange {
   /** Faster end, seconds per 500 m. */

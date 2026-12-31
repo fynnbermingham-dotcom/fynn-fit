@@ -23,7 +23,7 @@ export type Intensity = 'recovery' | 'easy' | 'moderate' | 'hard' | 'max';
 export const INTENSITY_ORDER: readonly Intensity[] = ['recovery', 'easy', 'moderate', 'hard', 'max'];
 
 /** Erg pace zones, all derived from the 2k split. */
-export type PaceZone = 'zone2' | 'threshold' | 'vo2' | 'race';
+export type PaceZone = 'zone2' | 'steady' | 'threshold' | 'vo2' | 'race';
 
 export type Focus =
   | 'aerobic'
@@ -99,7 +99,7 @@ export interface WorkoutBlock {
 export type TemplateSource = 'plan' | 'library' | 'custom';
 
 /** What a plan session is for. */
-export type PlanRole = 'quality' | 'strength-easy' | 'test' | 'readiness-easy' | 'walk' | 'mobility' | 'short';
+export type PlanRole = 'quality' | 'strength-easy' | 'test' | 'readiness-easy' | 'easy' | 'walk' | 'mobility' | 'short';
 
 export interface WorkoutTemplate {
   id: string;
@@ -118,7 +118,7 @@ export interface WorkoutTemplate {
   equipment: Equipment[];
   blocks: WorkoutBlock[];
   source: TemplateSource;
-  plan?: { role: PlanRole; season?: Season; cycleWeek?: CycleWeek; light?: boolean; /** Changed because of recent rows. */ change?: 'shorter' | 'light' };
+  plan?: { role: PlanRole; season?: Season; cycleWeek?: CycleWeek; light?: boolean; /** Changed because of recent rows. */ change?: 'shorter' | 'light'; /** Changed by the daily check, so it says nothing about fitness. */ byCheck?: boolean };
   createdAt?: ISODateTime;
   updatedAt?: ISODateTime;
 }
@@ -300,6 +300,7 @@ export interface CompletedSession {
   run?: RunResult;
   exercises?: ExerciseResult[];
   test?: { kind: TestKind; timeSec: number; meters: number };
+  club?: ClubFeedback;
   /** Estimated energy use, for sharing with a nutrition tracker. */
   kcal: number;
   source: 'timer' | 'manual' | 'check-in';
@@ -327,7 +328,55 @@ export interface Readiness {
   poorSleep: boolean;
   ill: boolean;
   asthma: boolean;
+  /** Everything else that was off that day. */
+  tags?: ReadinessTag[];
+  /** Muscle soreness per part of the body: 1 is a bit, 2 is very sore. */
+  sore?: Partial<Record<SoreArea, SoreLevel>>;
+  note?: string;
+  /** Asthma symptoms went away completely after the reliever. */
+  asthmaGone?: boolean;
+  /** Tapped when an illness is over, or when a GP said that training is fine again. */
+  recovered?: 'gone' | 'cleared';
+  /** The daily check was answered, also when all was good. */
+  checked?: boolean;
+  /** No club rowing on this club day. */
+  noClub?: boolean;
+  /** The shorter, slightly faster home erg instead of the long easy one. */
+  shortErg?: boolean;
   updatedAt: ISODateTime;
+}
+
+export type ReadinessTag =
+  | 'poorSleep'
+  | 'veryTired'
+  | 'tired'
+  | 'stress'
+  | 'lowMood'
+  | 'noMotivation'
+  | 'busy'
+  | 'ill'
+  | 'chestPain'
+  | 'cold'
+  | 'asthma'
+  | 'pain'
+  | 'headache'
+  | 'stomach'
+  | 'hayFever'
+  | 'hot'
+  | 'hungry'
+  | 'bigMeal'
+  | 'thirsty'
+  | 'alcohol';
+
+export type SoreArea = 'legs' | 'back' | 'arms' | 'core';
+export type SoreLevel = 1 | 2;
+
+export type ClubPart = 'water' | 'erg' | 'strength' | 'yoga' | 'technique' | 'steady' | 'intervals' | 'race';
+
+/** What a club session was like. */
+export interface ClubFeedback {
+  parts?: ClubPart[];
+  went?: 'good' | 'okay' | 'bad';
 }
 
 /** Current level on each strength progression ladder. */

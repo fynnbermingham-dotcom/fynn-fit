@@ -45,6 +45,29 @@ function useWakeLock() {
   }, []);
 }
 
+/** What to do when something goes wrong, over the workout. */
+function HelpCard({ onClose }: { onClose(): void }) {
+  return (
+    <div className="course__help" role="dialog" aria-modal="true" aria-label="Help">
+      <section className="card flex flex-col gap-3 text-[16px] leading-snug">
+        <h2 className="card__title">Stop rowing</h2>
+        <p>
+          <strong>Asthma attack.</strong> Sit up and use your reliever as in your own action plan. Call 112 if you get worse, have no inhaler, or are not better after the maximum number of puffs. See your GP within 2 days, even when it is over.
+        </p>
+        <p>
+          <strong>Chest pain or nearly fainting.</strong> Do not row on. Call 112 if it is severe, does not go away, or you passed out. Otherwise call your GP today.
+        </p>
+        <a className="btn btn--danger" href="tel:112">
+          Call 112
+        </a>
+        <button type="button" className="btn btn--primary" onClick={onClose}>
+          Close
+        </button>
+      </section>
+    </div>
+  );
+}
+
 function finishWorkout() {
   const result = usePlayer.getState().finish();
   navigate.back();
@@ -86,6 +109,7 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
   const sound = useApp((state) => state.prefs.sound);
   const split = useTrainingSplit();
   const [now, setNow] = useState(() => Date.now());
+  const [help, setHelp] = useState(false);
   const [doors] = useState(() => {
     const running = usePlayer.getState().active;
     return !running || Date.now() - running.startedAtMs < DOORS_MS;
@@ -216,9 +240,14 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
               {formatClock(total)} on the water, step {active.index + 1} of {timeline.length}
             </div>
           </div>
-          <button type="button" className="course__end" aria-label="End workout" onClick={close}>
-            End
-          </button>
+          <div className="flex shrink-0 gap-2">
+            <button type="button" className="course__end" aria-label="Help: asthma or chest pain" onClick={() => setHelp(true)}>
+              Help
+            </button>
+            <button type="button" className="course__end" aria-label="End workout" onClick={close}>
+              End
+            </button>
+          </div>
         </header>
         <CourseBar timeline={timeline} index={active.index} progress={progress} />
 
@@ -287,6 +316,7 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
           </div>
         </footer>
       </div>
+      {help ? <HelpCard onClose={() => setHelp(false)} /> : null}
       {doors ? <BoathouseDoors /> : null}
     </Page>
   );
