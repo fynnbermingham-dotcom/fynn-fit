@@ -20,7 +20,8 @@ import type { CalendarEvent, CompletedSession, TestResult } from '@/domain/types
 import { boardLines, flattenTimeline, mainPace, templateToText } from '@/domain/workout';
 import { demoEventsBetween } from '@/data/demoCalendar';
 
-const prefs = defaultPreferences('2026-12-16');
+const base = defaultPreferences('2026-12-16');
+const prefs = { ...base, plan: { ...base.plan, shoulderWork: true } };
 const baseline: TestResult = { id: 't0', date: '2026-12-16', kind: '2k', timeSec: 471, meters: 2000, twoKSplitSec: 117.75 };
 
 function inputs(overrides: Partial<PlanInputs> = {}): PlanInputs {
@@ -100,13 +101,13 @@ describe('plan', () => {
 
   it('builds Thursday with strength levels and fewer rounds in summer and light weeks', () => {
     const winter = strengthEasySession('winter', 1, {});
-    expect(winter.blocks[0]?.rounds).toBe(3);
-    expect(winter.blocks[0]?.steps[0]?.label).toBe('Push-ups');
-    expect(winter.durationMin).toBeGreaterThanOrEqual(43);
+    expect(winter.blocks[1]?.rounds).toBe(3);
+    expect(winter.blocks[1]?.steps[0]?.label).toBe('Feet-raised push-ups');
+    expect(winter.durationMin).toBeGreaterThanOrEqual(42);
     expect(winter.durationMin).toBeLessThanOrEqual(48);
-    expect(strengthEasySession('summer', 1, {}).blocks[0]?.rounds).toBe(2);
-    expect(strengthEasySession('winter', 4, {}).blocks[0]?.rounds).toBe(2);
-    expect(strengthEasySession('winter', 1, { push: 2 }).blocks[0]?.steps[0]?.label).toBe('Archer push-ups');
+    expect(strengthEasySession('summer', 1, {}).blocks[1]?.rounds).toBe(2);
+    expect(strengthEasySession('winter', 4, {}).blocks[1]?.rounds).toBe(2);
+    expect(strengthEasySession('winter', 1, { push: 2 }).blocks[1]?.steps[0]?.label).toBe('Archer push-ups');
   });
 
   it('applies the readiness, hard-Sunday, test and missed-session rules', () => {
@@ -251,7 +252,7 @@ describe('workouts', () => {
       { label: '3 × 8 min threshold', amount: '2 min rest' },
       { label: 'Cool-down', amount: '5 min' },
     ]);
-    expect(boardLines(strengthEasySession('winter', 1, {})).map((line) => line.amount)).toEqual(['3 rounds', '2 rounds', '25 min']);
+    expect(boardLines(strengthEasySession('winter', 1, {})).map((line) => line.amount)).toEqual(['5 min', '3 rounds', '1 round', '20 min']);
     expect(mainPace(qualitySession('winter', 1), 117.75)).toBe('2:08 to 2:11');
   });
 });

@@ -146,6 +146,8 @@ interface AppState {
   /** Puts the plan's current workout in a planned session and in its calendar event. */
   replaceTemplate(id: string, template: WorkoutTemplate): Promise<void>;
   deleteSession(id: string): Promise<void>;
+  /** The dumbbell weights for the next strength training, by exercise. */
+  setWeights(weights: Progression): Promise<void>;
   setReadiness(date: ISODate, change: Partial<Omit<Readiness, 'date' | 'updatedAt'>>): Promise<void>;
   addTest(input: { date: ISODate; kind: TestKind; timeSec: number; meters: number; sessionId?: string }): Promise<TestResult>;
   deleteTest(id: string): Promise<void>;
@@ -693,6 +695,12 @@ export const useApp = create<AppState>()((set, get) => {
         const item = get().scheduled.find((entry) => entry.id === session.scheduledId);
         if (item) await saveScheduled({ ...item, status: 'planned', sessionId: undefined, updatedAt: nowIso() });
       }
+    },
+
+    async setWeights(weights) {
+      const progression = { ...get().progression, ...weights };
+      set({ progression });
+      await store.setSingleton('progression', progression);
     },
 
     async setReadiness(date, change) {

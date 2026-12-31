@@ -4,6 +4,7 @@
  * stays on.
  */
 import { useEffect, useRef, useState } from 'react';
+import { LADDERS, todaysSet } from '@/domain/exercises';
 import { formatClock, formatPaceRange, zonePace } from '@/domain/paces';
 import type { WorkoutTemplate } from '@/domain/types';
 import { isHardPiece, shortDuration, stepAmount, type TimelineStep } from '@/domain/workout';
@@ -194,6 +195,7 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
     });
   };
 
+  const progression = useApp((state) => state.progression);
   const step = active ? timeline[active.index] : undefined;
   if (!active || !step) {
     return (
@@ -215,7 +217,9 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
   const pace = target?.zone ? formatPaceRange(zonePace(active.split, target.zone, target.paceOffsetSec ?? 0)).replace('–', ' to ') : '';
   const rate = target?.rate ? `${target.rate[0]} to ${target.rate[1]}` : '';
   const strength = step.kind === 'exercise';
-  const amount = step.step.reps ?? (step.step.holdSec ? `${step.step.holdSec}` : step.step.distanceM ? `${step.step.distanceM}` : '');
+  const exercise = step.step.exerciseId ? LADDERS[step.step.exerciseId] : undefined;
+  const today = todaysSet(step.step.exerciseId, progression);
+  const amount = today?.reps ?? step.step.reps ?? (step.step.holdSec ? `${step.step.holdSec}` : step.step.distanceM ? `${step.step.distanceM}` : '');
   const unit = step.step.reps ? 'reps' : step.step.holdSec ? 'seconds' : step.step.distanceM ? 'metres' : '';
   // The last timed step has run out: only finishing is left.
   const over = isLast && (!timed || remaining <= 0);
@@ -271,10 +275,20 @@ export function PlayerPage({ template, scheduledId }: { template: WorkoutTemplat
               {rate ? <span>{rate} strokes a minute</span> : null}
             </p>
           ) : null}
+          {today ? <p className="course__target">{today.weight}</p> : null}
           {step.step.cue ? <p className="course__cue">{step.step.cue}</p> : null}
-          <div className="course__boat">
-            <Scull strokeSec={strokeSeconds(step)} paused={paused} />
-          </div>
+          {exercise ? (
+            <p className="course__tips">
+              <b>Avoid:</b> {exercise.avoid}
+              <br />
+              <b>Easier:</b> {exercise.easier}
+            </p>
+          ) : null}
+          {exercise ? null : (
+            <div className="course__boat">
+              <Scull strokeSec={strokeSeconds(step)} paused={paused} />
+            </div>
+          )}
         </main>
 
         <footer className="course__footer">

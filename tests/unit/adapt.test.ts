@@ -64,7 +64,7 @@ describe('judging a row against the plan', () => {
 
   it('knows which part of a workout to compare', () => {
     expect(plannedWork(readinessEasySession(), SPLIT)).toMatchObject({ type: 'easy', pieceSec: 1800, counts: false });
-    expect(plannedWork(strengthEasySession('winter', 1, {}), SPLIT)).toMatchObject({ type: 'easy', pieceSec: 1500, counts: true });
+    expect(plannedWork(strengthEasySession('winter', 1, {}), SPLIT)).toMatchObject({ type: 'easy', pieceSec: 1200, counts: true });
     expect(plannedWork(qualitySession('winter', 2), SPLIT)).toMatchObject({ type: 'threshold', pieces: 4, pieceSec: 480, fast: 127.75, counts: true });
     expect(plannedWork(qualitySession('winter', 4), SPLIT)).toMatchObject({ type: 'easy', pieceSec: 1500, counts: false });
     expect(plannedWork(qualitySession('summer', 2), SPLIT)).toMatchObject({ type: 'race', pieces: 3, pieceMeters: 1000, fast: 118.75 });
@@ -121,7 +121,8 @@ describe('shorter workouts', () => {
 
 describe('the next Tuesday', () => {
   // Week 1 of the cycle starts on Monday 14 December; Tuesday 22 December is 4 × 8 minutes.
-  const prefs = defaultPreferences('2026-12-14');
+  const base = defaultPreferences('2026-12-14');
+  const prefs = { ...base, plan: { ...base.plan, shoulderWork: true } };
   const test: TestResult = { id: 't', date: '2026-12-14', kind: '2k', timeSec: 471, meters: 2000, twoKSplitSec: SPLIT };
   let id = 0;
   const session = (date: string, extra: Partial<CompletedSession>): CompletedSession => ({
@@ -218,9 +219,9 @@ describe('the next Tuesday', () => {
     });
 
     it('starts strength with fewer rounds after more than three weeks without', () => {
-      const old = session('2026-12-01', { modality: 'calisthenics', planRole: 'strength-easy' });
-      expect(summary([old], '2026-12-24')).toBe('2 rounds of strength, then 25′ zone 2');
-      expect(summary([{ ...old, date: '2026-12-03' }], '2026-12-24')).toBe('3 rounds of strength, then 25′ zone 2');
+      const old = session('2026-12-01', { modality: 'calisthenics', planRole: 'strength-easy', templateId: 'plan-strength-winter-w3-body' });
+      expect(summary([old], '2026-12-24')).toBe('2 rounds of strength and 30′ zone 2');
+      expect(summary([{ ...old, date: '2026-12-03' }], '2026-12-24')).toBe('3 rounds of strength and 25′ zone 2');
     });
 
     it('updates strength that was already planned', () => {

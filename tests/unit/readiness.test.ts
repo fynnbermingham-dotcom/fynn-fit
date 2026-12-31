@@ -4,15 +4,16 @@ import { defaultPreferences } from '@/domain/defaults';
 import { planDay, type PlanInputs } from '@/domain/plan';
 import { checkSummary, checkTips, withTag } from '@/domain/readiness';
 import { recommendDay } from '@/domain/recommend';
-import type { ClassifiedEvent, ISODate, Readiness } from '@/domain/types';
+import type { CompletedSession, ClassifiedEvent, ISODate, Readiness } from '@/domain/types';
 
 const TUE = '2026-12-22';
 const THU = '2026-12-24';
 const FRI = '2026-12-25';
 const entry = (date: ISODate, extra: Partial<Readiness>): Readiness => ({ date, poorSleep: false, ill: false, asthma: false, updatedAt: '', ...extra });
+const base = defaultPreferences('2026-12-14');
 const inputs = (extra?: Readiness): PlanInputs => ({
-  prefs: defaultPreferences('2026-12-14'),
-  sessions: [],
+  prefs: { ...base, plan: { ...base.plan, shoulderWork: true } },
+  sessions: [{ date: '2026-12-17', startedAtMs: 0, modality: 'calisthenics', templateId: 'plan-strength-winter-w3-body' } as CompletedSession],
   tests: [{ id: 't', date: '2026-12-14', kind: '2k', timeSec: 471, meters: 2000, twoKSplitSec: 117.75 }],
   readiness: extra ? [extra] : [],
   progression: {},
@@ -26,13 +27,13 @@ describe('the daily check', () => {
     expect(plan(TUE, { checked: true }).template?.summary).toBe('4 × 8′ threshold, 2′ rest');
     expect(plan(TUE, { tags: ['stress'] }).template?.summary).toBe('4 × 8′ threshold, 2′ rest');
     expect(plan(TUE, { tags: ['lowMood', 'busy', 'noMotivation'] }).template?.summary).toBe('4 × 8′ threshold, 2′ rest');
-    expect(plan(THU, { sore: { legs: 1 } }).template?.summary).toBe('3 rounds of strength, then 25′ zone 2');
+    expect(plan(THU, { sore: { legs: 1 } }).template?.summary).toBe('3 rounds of strength and 25′ zone 2');
   });
 
   it('makes the workout a bit lighter when two small things are off', () => {
     expect(plan(TUE, { tags: ['stress', 'hungry'] }).template?.summary).toBe('4 × 7′ threshold, 2′ rest');
     expect(plan(TUE, { tags: ['stress'], sore: { back: 1 } }).template?.summary).toBe('4 × 7′ threshold, 2′ rest');
-    expect(plan(THU, { tags: ['tired'], poorSleep: true }).template?.summary).toBe('2 rounds of strength, then 25′ zone 2');
+    expect(plan(THU, { tags: ['tired'], poorSleep: true }).template?.summary).toBe('2 rounds of strength and 25′ zone 2');
   });
 
   it('takes the hard erg away after a bad night or with very sore legs', () => {
@@ -41,8 +42,8 @@ describe('the daily check', () => {
   });
 
   it('leaves out the exercises for a very sore part on a strength day', () => {
-    expect(exercises(THU, {})).toEqual(['push', 'row', 'split-squat', 'hinge', 'pull-apart', 'side-plank']);
-    expect(exercises(THU, { sore: { legs: 2 } })).toEqual(['push', 'row', 'pull-apart', 'side-plank']);
+    expect(exercises(THU, {})).toEqual(['push', 'row', 'split-squat', 'hinge', 'side-plank', 'pull-apart']);
+    expect(exercises(THU, { sore: { legs: 2 } })).toEqual(['push', 'row', 'side-plank', 'pull-apart']);
     expect(exercises(THU, { sore: { arms: 2 } })).toEqual(['split-squat', 'hinge']);
     expect(plan(THU, { sore: { legs: 2, arms: 2, back: 2, core: 2 } }).template?.id).toBe('plan-readiness-easy');
   });
