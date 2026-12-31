@@ -191,6 +191,21 @@ export interface FoodProduct {
   updatedAt: string;
   lastLoggedAt?: string;
   logCount: number;
+  /** Set on a standard meal: the foods it is made of. */
+  recipe?: Recipe;
+}
+
+/** One food in a standard meal, with a copy of its values. */
+export interface RecipeItem {
+  food: FoodProduct;
+  quantity: number;
+  unit: EntryUnit;
+}
+
+export interface Recipe {
+  /** The meal its button on Today adds to. */
+  meal: MealType;
+  items: RecipeItem[];
 }
 
 // ---------------------------------------------------------------------------

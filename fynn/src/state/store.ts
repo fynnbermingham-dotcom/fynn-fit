@@ -418,6 +418,8 @@ export const useApp = create<AppState>()((set, get) => ({
           logCount: Math.max(existing.logCount, incoming.logCount),
           lastLoggedAt: existing.lastLoggedAt ?? incoming.lastLoggedAt,
           favorite: existing.favorite || incoming.favorite,
+          // A CSV file has no recipe; that must not take a meal apart.
+          ...(existing.recipe && !incoming.recipe ? { recipe: existing.recipe } : {}),
         };
         products[index] = merged;
         changedProducts.push(merged);

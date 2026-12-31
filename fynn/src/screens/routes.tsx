@@ -7,6 +7,8 @@ import { AddFoodSheet } from './log/AddFoodSheet';
 import { EntrySheet } from './log/EntrySheet';
 import { LogSheet } from './log/LogSheet';
 import { QuickAddSheet } from './log/QuickAddSheet';
+import { MealBuilder } from './meals/MealBuilder';
+import { MyMealsPage } from './meals/MyMealsPage';
 import { WelcomeSheet } from './onboarding/WelcomeSheet';
 import { MealReviewScreen } from './scan/MealReviewScreen';
 import { ReviewScreen } from './scan/ReviewScreen';
@@ -51,6 +53,10 @@ export function RouteView({ overlay }: { overlay: Overlay }) {
       return <ProductDetail productId={route.productId} />;
     case 'productEdit':
       return <ProductEditor route={route} />;
+    case 'myMeals':
+      return <MyMealsPage />;
+    case 'mealEdit':
+      return <MealBuilder route={route} />;
     case 'nutrient':
       return <NutrientDetail nutrient={route.nutrient} />;
     case 'goals':

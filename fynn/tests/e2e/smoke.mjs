@@ -63,6 +63,7 @@ const context = await browser.newContext({
   permissions: ['camera'],
 });
 const page = await context.newPage();
+page.setDefaultTimeout(10000);
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
 page.on('console', (message) => {
@@ -121,6 +122,36 @@ await step('add the standard breakfast in one tap', async () => {
   await page.screenshot({ path: `${OUT}/breakfast-added.png` });
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('button', { name: /^Add breakfast/ }).waitFor();
+});
+
+await step('build a standard meal and add it in one tap', async () => {
+  await page.getByRole('button', { name: 'New meal' }).click();
+  await top().getByLabel('Name').fill('Rowing lunch');
+  for (const food of ['Wholemeal bread', 'Gouda']) {
+    await top().getByPlaceholder('Search your foods').fill(food);
+    await top().getByRole('button', { name: new RegExp(`^Add ${food}.* to the meal`) }).first().click();
+  }
+  await top().getByRole('button', { name: /^More Amount of Wholemeal/ }).click();
+  await top().getByRole('radio', { name: 'Lunch' }).click();
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: `${OUT}/meal-builder.png` });
+  await top().getByRole('button', { name: 'Save meal' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.overlay').length === 0, null, { timeout: 5000 });
+  await page.screenshot({ path: `${OUT}/my-meals.png` });
+  await page.getByRole('button', { name: 'Add Rowing lunch to lunch' }).click();
+  await page.getByText('Rowing lunch added to lunch').waitFor();
+});
+
+await step('the breakfast can be changed and survives a reload', async () => {
+  await page.getByRole('region', { name: 'My meals' }).getByRole('button', { name: 'Edit' }).click();
+  await top().getByRole('button', { name: /My breakfast/ }).click();
+  await top().getByRole('button', { name: /^More Amount of Weetabix/ }).click();
+  await top().getByRole('button', { name: 'Save meal' }).click();
+  await page.waitForTimeout(500);
+  await closeOverlays();
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByText(/4 × Weetabix/).waitFor();
+  await page.getByRole('button', { name: 'Add Rowing lunch to lunch' }).waitFor();
 });
 
 await step('insights', async () => {

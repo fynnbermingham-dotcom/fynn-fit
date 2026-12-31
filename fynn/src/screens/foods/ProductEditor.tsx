@@ -27,6 +27,7 @@ function initialProduct(route: EditRoute, products: readonly FoodProduct[], sett
       favorite: false,
       logCount: 0,
       lastLoggedAt: undefined,
+      recipe: undefined,
       createdAt: now,
       updatedAt: now,
     };

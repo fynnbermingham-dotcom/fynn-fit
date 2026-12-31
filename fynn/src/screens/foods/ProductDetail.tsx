@@ -1,6 +1,7 @@
 import { additiveInfo } from '@/domain/additives';
 import { basisUnit, describeServing, per100Amounts, perServingAmounts, portionCost, pricePer100 } from '@/domain/calc';
 import { formatShortDate, mealForTime, todayISO } from '@/domain/dates';
+import { describeRecipe } from '@/domain/recipe';
 import type { ProductSource } from '@/domain/types';
 import { formatMoney, formatNumber } from '@/domain/units';
 import { offProductUrl } from '@/services/openFoodFacts';
@@ -14,6 +15,7 @@ import { Empty, Group, Row } from '@/ui/controls';
 import { Avatar } from '@/ui/food';
 import { Icon } from '@/ui/Icon';
 import { NavAction, Page } from '@/ui/overlay';
+import { editFood } from '@/screens/meals/MyMealsPage';
 import { NutritionTable } from './NutritionTable';
 
 const SOURCE_LABELS: Record<ProductSource, string> = {
@@ -71,7 +73,7 @@ export function ProductDetail({ productId }: { productId: string }) {
   return (
     <Page
       title={product.name}
-      action={<NavAction onClick={() => navigate.push({ name: 'productEdit', productId: product.id })}>Edit</NavAction>}
+      action={<NavAction onClick={() => editFood(product)}>Edit</NavAction>}
       footer={
         <button
           type="button"
@@ -129,7 +131,7 @@ export function ProductDetail({ productId }: { productId: string }) {
             label="Add the price you paid"
             icon="coin"
             tone="tint"
-            onClick={() => navigate.push({ name: 'productEdit', productId: product.id })}
+            onClick={() => editFood(product)}
           />
         )}
       </Group>
@@ -174,6 +176,7 @@ export function ProductDetail({ productId }: { productId: string }) {
               : 'Not yet'
           }
         />
+        {product.recipe ? <Row label="In this meal" sub={describeRecipe(product.recipe.items)} /> : null}
         {product.notes ? <Row label="Notes" sub={product.notes} /> : null}
       </Group>
 
