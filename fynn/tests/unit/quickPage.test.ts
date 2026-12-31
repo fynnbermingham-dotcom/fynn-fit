@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { createStandardBreakfast } from '@/data/standardBreakfast';
 import { parseMealImport } from '@/services/mealImport';
 
 /** Reads the meal codes that public/quick.html (the widget's quick add page) copies. */
@@ -19,6 +20,16 @@ describe('quick add page codes', () => {
   it('has breakfast and snack options', () => {
     expect(meals.breakfast?.options.length).toBe(1);
     expect(meals.snack?.options.length).toBeGreaterThan(2);
+  });
+
+  it('has the same breakfast as the Add breakfast button in the app', () => {
+    const result = parseMealImport(JSON.stringify(meals.breakfast?.options[0]?.code), []);
+    if (!result.ok) throw new Error(result.message);
+    const { values } = createStandardBreakfast().nutrients;
+    for (const key of ['energy', 'protein', 'carbs', 'sugars', 'fat', 'sodium'] as const) {
+      const sum = result.value.scan.items.reduce((total, item) => total + (item.nutrients.values[key] ?? 0), 0);
+      expect(sum, key).toBeCloseTo(values[key] ?? 0, 0);
+    }
   });
 
   for (const [key, meal] of Object.entries(meals)) {

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AI_SCANNING_ENABLED } from '@/services/features';
-import { defaultPortion, goalProgress } from '@/domain/calc';
+import { BREAKFAST_ID, createStandardBreakfast, hasStandardBreakfast } from '@/data/standardBreakfast';
+import { defaultPortion, defaultPortionEnergy, goalProgress } from '@/domain/calc';
 import {
   addDays,
   formatDayLabel,
@@ -374,6 +375,39 @@ function MealsCard({ date, meal, onMealChange }: { date: ISODate; meal: MealType
 }
 
 // ---------------------------------------------------------------------------
+// The same breakfast every morning, in one tap
+// ---------------------------------------------------------------------------
+
+function BreakfastButton({ date }: { date: ISODate }) {
+  const saved = useProductMap().get(BREAKFAST_ID);
+  const energyUnit = useApp((state) => state.settings.energyUnit);
+  const added = hasStandardBreakfast(useDayEntries(date));
+  const breakfast = useMemo(() => saved ?? createStandardBreakfast(), [saved]);
+  const energy = (defaultPortionEnergy(breakfast) ?? 0) * (energyUnit === 'kJ' ? KJ_PER_KCAL : 1);
+
+  const add = () => {
+    const state = useApp.getState();
+    haptic('success');
+    quickLog(saved ?? state.saveProduct(breakfast), 'breakfast', date);
+  };
+
+  return (
+    <button type="button" className="breakfast-btn" disabled={added} onClick={add}>
+      <span className="breakfast-btn__emoji" aria-hidden="true">
+        {breakfast.emoji ?? '🥣'}
+      </span>
+      <span className="breakfast-btn__text">
+        <span className="breakfast-btn__title">{added ? 'Breakfast added' : 'Add breakfast'}</span>
+        <span className="breakfast-btn__meta">
+          {[breakfast.serving.label, `${formatNumber(energy, 0)} ${energyUnit}`].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+      <Icon name={added ? 'check' : 'plus'} size={24} strokeWidth={2.6} />
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // One-tap re-logging of recent and favourite foods
 // ---------------------------------------------------------------------------
 
@@ -381,8 +415,10 @@ function QuickLogRow({ date, meal }: { date: ISODate; meal: MealType }) {
   const products = useApp((state) => state.products);
   const energyUnit = useApp((state) => state.settings.energyUnit);
   const suggestions = useMemo(() => {
-    const favorites = products.filter((product) => product.favorite);
-    const recent = products
+    // The standard breakfast has a button of its own.
+    const others = products.filter((product) => product.id !== BREAKFAST_ID);
+    const favorites = others.filter((product) => product.favorite);
+    const recent = others
       .filter((product) => product.lastLoggedAt && !product.favorite)
       .sort((a, b) => (b.lastLoggedAt ?? '').localeCompare(a.lastLoggedAt ?? ''));
     return [...favorites, ...recent].slice(0, 14);
@@ -685,6 +721,7 @@ export function TodayScreen() {
         <BackupNotice />
         <DemoNotice />
         <ScalePanel date={date} />
+        <BreakfastButton date={date} />
         <QuickLogRow date={date} meal={meal} />
         <div className={AI_SCANNING_ENABLED ? 'quick-actions' : 'quick-actions quick-actions--4'}>
           <button
