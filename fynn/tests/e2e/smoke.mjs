@@ -109,6 +109,20 @@ await step('log a food from search', async () => {
   await closeOverlays();
 });
 
+await step('add the standard breakfast in one tap', async () => {
+  await page.getByRole('button', { name: /^Add breakfast/ }).click();
+  await page.getByText('My breakfast added to breakfast').waitFor();
+  const button = page.getByRole('button', { name: /^Breakfast added/ });
+  await button.waitFor();
+  if (await button.isEnabled()) throw new Error('breakfast can be added twice');
+  // The receipt shows it once; undo gives the button back.
+  await page.getByRole('radio', { name: 'Breakfast' }).click();
+  await page.locator('.meal-page:not([inert]) .receipt__line', { hasText: 'My breakfast' }).waitFor();
+  await page.screenshot({ path: `${OUT}/breakfast-added.png` });
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: /^Add breakfast/ }).waitFor();
+});
+
 await step('insights', async () => {
   await page.getByRole('button', { name: 'Insights' }).click();
   await page.getByText('Highlights').waitFor();

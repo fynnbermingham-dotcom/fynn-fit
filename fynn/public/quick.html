@@ -57,9 +57,9 @@ var MEALS = {
   breakfast: {
     title: "Breakfast", sub: "Your usual breakfast.",
     options: [{
-      emoji: "🥣", name: "Weetabix and milk", meta: "4 Weetabix, 250 ml semi-skimmed milk · 387 kcal",
+      emoji: "🥣", name: "Weetabix and milk", meta: "3 Weetabix, 250 ml semi-skimmed milk · 319 kcal",
       code: { fynn: "meal/1", meal_name: "Weetabix and milk", meal: "breakfast", save_as_meal: true, items: [
-        { name: "Weetabix", portion_description: "4 biscuits (75 g)", amount: 75, unit: "g", confidence: "high", nutrients: n(272, 9, 51.8, 3.3, 7.5, 1.5, 0.5, 0.21) },
+        { name: "Weetabix", portion_description: "3 biscuits (56 g)", amount: 56, unit: "g", confidence: "high", nutrients: n(204, 6.8, 38.8, 2.5, 5.6, 1.1, 0.3, 0.16) },
         { name: "Semi-skimmed milk", portion_description: "250 ml", amount: 250, unit: "ml", confidence: "high", nutrients: n(115, 8.8, 11.8, 11.8, 0, 3.8, 2.5, 0.25) }
       ] }
     }]
@@ -69,7 +69,6 @@ var MEALS = {
     options: [
       { emoji: "🍌", name: "Banana", meta: "1 medium (120 g) · 107 kcal", code: one("Banana", "1 medium (120 g)", 120, "g", n(107, 1.3, 23.3, 14.7, 3.1, 0.4, 0.1, 0)) },
       { emoji: "🍎", name: "Apple", meta: "1 medium (150 g) · 78 kcal", code: one("Apple", "1 medium (150 g)", 150, "g", n(78, 0.4, 17.4, 15.6, 3.6, 0.3, 0, 0)) },
-      { emoji: "🥜", name: "Mixed nuts", meta: "1 handful (30 g) · 185 kcal", code: one("Mixed nuts", "1 handful (30 g)", 30, "g", n(185, 6, 4.2, 1.2, 2.1, 16, 2, 0)) },
       { emoji: "🥛", name: "Yoghurt", meta: "1 bowl (150 g) semi-skimmed · 72 kcal", code: one("Yoghurt", "1 bowl (150 g)", 150, "g", n(72, 6.3, 6.3, 6.3, 0, 2.3, 1.5, 0.2)) },
       { emoji: "🧇", name: "Stroopwafel", meta: "1 piece (30 g) · 135 kcal", code: one("Stroopwafel", "1 piece (30 g)", 30, "g", n(135, 1, 19.5, 11.4, 0.5, 5.7, 2.7, 0.1)) }
     ]

@@ -296,6 +296,63 @@
   white-space: nowrap;
 }
 
+/* The one-tap standard breakfast. */
+.breakfast-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 16px 8px 8px;
+  border-radius: var(--radius-control);
+  background: var(--steel);
+  color: var(--mustard);
+  text-align: left;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.breakfast-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.breakfast-btn:disabled {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.breakfast-btn__emoji {
+  flex: none;
+  width: 48px;
+  border-radius: 5px;
+  background: var(--mustard);
+  font-size: 28px;
+  line-height: 48px;
+  text-align: center;
+}
+
+.breakfast-btn__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.breakfast-btn__title,
+.breakfast-btn__meta {
+  display: block;
+  color: var(--on-steel);
+}
+
+.breakfast-btn__title {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.breakfast-btn__meta {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
