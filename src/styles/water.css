@@ -275,6 +275,13 @@
   line-height: 1.35;
 }
 
+.course__tips {
+  max-width: 320px;
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
 .course__boat {
   flex: 1;
   display: flex;

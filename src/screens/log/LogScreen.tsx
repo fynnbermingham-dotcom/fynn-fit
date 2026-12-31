@@ -197,8 +197,8 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
             <Row
               key={exercise.exerciseId}
               label={exercise.name}
-              sub={`${LADDERS[exercise.exerciseId]?.name ?? 'Exercise'}, target ${exercise.target}$`}
-              value={exercise.rounds.join(' · ')}
+              sub={`${LADDERS[exercise.exerciseId]?.name ?? 'Exercise'}, target ${exercise.target}`}
+              value={exercise.weightKg ? `${exercise.weightKg.toLocaleString('nl-NL')} kg` : exercise.rounds.join(' · ')}
             />
           ))}
         </Group>

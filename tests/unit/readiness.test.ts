@@ -41,9 +41,9 @@ describe('the daily check', () => {
   });
 
   it('leaves out the exercises for a very sore part on a strength day', () => {
-    expect(exercises(THU, {})).toEqual(['push', 'row', 'split-squat', 'hinge', 'pull-apart', 'side-plank']);
+    expect(exercises(THU, {})).toEqual(['push', 'row', 'split-squat', 'hinge', 'pull-apart', 'side-plank', 'calf-raise']);
     expect(exercises(THU, { sore: { legs: 2 } })).toEqual(['push', 'row', 'pull-apart', 'side-plank']);
-    expect(exercises(THU, { sore: { arms: 2 } })).toEqual(['split-squat', 'hinge']);
+    expect(exercises(THU, { sore: { arms: 2 } })).toEqual(['split-squat', 'hinge', 'calf-raise']);
     expect(plan(THU, { sore: { legs: 2, arms: 2, back: 2, core: 2 } }).template?.id).toBe('plan-readiness-easy');
   });
 

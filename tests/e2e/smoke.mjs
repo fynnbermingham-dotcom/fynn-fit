@@ -195,7 +195,9 @@ await step('strength workout step by step', async () => {
     await page.waitForTimeout(60);
   }
   await top().getByText(/reps|seconds/).first().waitFor();
+  await top().getByText('Avoid:').waitFor();
   await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/exercise.png` });
 });
 
 await step('stop without logging', async () => {
@@ -203,6 +205,39 @@ await step('stop without logging', async () => {
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: /Stop without|Discard|Don.t log/ }).click();
   await page.waitForTimeout(600);
+  await closeOverlays();
+});
+
+await step('dumbbells and the weight for next time', async () => {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await top().getByText('Training plan').click();
+  await top().getByRole('switch', { name: 'I have dumbbells' }).click();
+  await page.screenshot({ path: `${OUT}/dumbbells-setting.png` });
+  await closeOverlays();
+  await tab('Today');
+  await page.getByRole('button', { name: /^Thursday/ }).click();
+  await page.locator('.board').first().click();
+  await top().getByText('10 kg in each hand').first().waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/dumbbells.png`, fullPage: true });
+  await top().getByRole('button', { name: 'Start', exact: true }).click();
+  await page.waitForTimeout(1500);
+  await top().getByRole('button', { name: 'End workout' }).click();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Finish and log' }).click();
+  await top().getByText('How many more reps could you have done?').waitFor();
+  await top().getByRole('radio', { name: '4–5' }).click();
+  await page.waitForTimeout(100);
+  const weight = await top().getByLabel('Goblet squats, kg next time').inputValue();
+  if (weight !== '12') throw new Error(`The weight should go up to 12, not ${weight}`);
+  await top().getByText('Weights next time').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/weights.png` });
+  await top().getByRole('button', { name: 'Save workout' }).click();
+  await page.waitForTimeout(600);
+  await closeOverlays();
+  await page.getByRole('button', { name: /^Thursday/ }).click();
+  await page.locator('.board').first().click();
+  await top().getByText('12 kg', { exact: true }).waitFor();
   await closeOverlays();
 });
 

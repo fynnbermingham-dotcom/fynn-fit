@@ -5,9 +5,11 @@
 import { useMemo, useState } from 'react';
 import { isShort, judge, lengthRatio, plannedWork } from '@/domain/adapt';
 import { intensityFromFeel } from '@/domain/calories';
+import { clampWeight, nextWeight, weightKg, LADDERS, type RepsLeft } from '@/domain/exercises';
 import { atTime, dateOfMs, formatHHMM, isISODate, minutesOfDay, todayISO } from '@/domain/dates';
 import { formatSplit, isPlausibleSplit, splitFromTime, twoKSplitFromTest, wattsFromSplit, zonePace, formatPaceRange } from '@/domain/paces';
 import { planDay } from '@/domain/plan';
+import { flattenTimeline, stepAmount } from '@/domain/workout';
 import type { ClubFeedback, ErgResult, Feel, ISODate, Modality, PlanChange, StopReason, TestKind, WorkoutTemplate } from '@/domain/types';
 import { formatRunPace, runPaceSecPerKm } from '@/domain/stats';
 import { haptic } from '@/services/haptics';
@@ -39,6 +41,16 @@ const MODALITY_OPTIONS = (['erg', 'calisthenics', 'club', 'other'] as const).map
 
 const STOP_OPTIONS = (['time', 'hard', 'unwell'] as const).map((value) => ({ value, label: STOP_LABEL[value] }));
 
+const LEFT_OPTIONS = (['0-1', '2-3', '4-5', '6+'] as const).map((value) => ({ value, label: value.replace('-', '–') }));
+
+/** What to do next time without dumbbells. */
+const LEFT_TIP: Record<RepsLeft, string> = {
+  '0-1': 'That is close to your limit. Next time, stop 2 or 3 reps earlier or take the easier version.',
+  '2-3': 'Just right. Do the same next time.',
+  '4-5': 'Next time, take 3 seconds to go down in each rep.',
+  '6+': 'Next time, take 3 seconds to go down in each rep and wait 1 second at the bottom.',
+};
+
 export interface LogSheetProps {
   template?: WorkoutTemplate;
   scheduledId?: string;
@@ -63,6 +75,8 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
   const nowMs = useApp((state) => state.nowMs);
   const logSession = useApp((state) => state.logSession);
   const updateSession = useApp((state) => state.updateSession);
+  const setWeights = useApp((state) => state.setWeights);
+  const progression = useApp((state) => state.progression);
   const split = useTwoKSplit();
   const trainingSplit = useTrainingSplit();
   const planInputs = useRecommendInputs();
@@ -102,6 +116,9 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
   const [runKm, setRunKm] = useState<number | undefined>(existing?.run?.meters ? existing.run.meters / 1000 : undefined);
   const [runTime, setRunTime] = useState<number | undefined>(existing?.run?.timeSec);
   const [club, setClub] = useState<ClubFeedback>(existing?.club ?? {});
+  const [repsLeft, setRepsLeft] = useState<RepsLeft>();
+  /** Weights typed by hand for next time; the others follow from the answer. */
+  const [typedWeights, setTypedWeights] = useState<Record<string, number | undefined>>({});
   const [busy, setBusy] = useState(false);
 
   const isRun = modality === 'run';
@@ -125,6 +142,14 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
   const plan = existing?.plan ?? (source ? plannedWork(source, trainingSplit) : undefined);
   const modalities = source?.modalities ?? existing?.modalities ?? [modality];
   const showErg = !isRun && (modality === 'erg' || modalities.includes('erg'));
+  // After the timer, only the exercises that were reached.
+  const reached = result && new Set(flattenTimeline(result.template, trainingSplit).slice(0, result.completedSteps).map((item) => item.step.exerciseId));
+  const exercises = existing ? [] : (source?.blocks.flatMap((block) => block.steps).filter((step) => step.exerciseId && (!reached || reached.has(step.exerciseId))) ?? []);
+  const weighted = exercises.flatMap((step) => {
+    const id = step.exerciseId;
+    const kg = weightKg(id, progression);
+    return id && kg !== undefined ? [{ id, kg, name: step.label, target: stepAmount(step), next: typedWeights[id] ?? nextWeight(id, kg, repsLeft) }] : [];
+  });
   const intervals = plan !== undefined && plan.type !== 'easy';
   /** On a strength day the feel and the monitor are about the easy row only. */
   const rowAfterStrength = plan?.type === 'easy' && modality === 'calisthenics';
@@ -200,8 +225,10 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
         run,
         test,
         club: modality === 'club' ? cleanClub(club) : undefined,
+        exercises: weighted.length ? weighted.map(({ id, kg, name, target }) => ({ exerciseId: id, name, level: 0, rounds: [], target, topOfRange: false, weightKg: kg })) : undefined,
         source: result ? 'timer' : 'manual',
       });
+      if (weighted.length) await setWeights(Object.fromEntries(weighted.map(({ id, next }) => [id, clampWeight(id, next)])));
       haptic('success');
       const verdict = outcomeNow && outcomeNow.verdict !== 'not-judged' ? ` ${VERDICT_LABEL[outcomeNow.verdict]}.` : '';
       const parts = [`Logged.${verdict} About ${outcome.session.kcal} kcal.`];
@@ -297,6 +324,30 @@ export function LogSheet({ template: givenTemplate, scheduledId, result, date: g
             <FieldRow label="Running time">
               <ClockField value={runTime} onChange={changeRunTime} label="Running time" />
             </FieldRow>
+          </Group>
+        ) : null}
+
+        {exercises.length ? (
+          <section className="card flex flex-col gap-3">
+            <div>
+              <div className="card__title">How many more reps could you have done?</div>
+              <div className="text-[13px] text-ink-2">In most strength sets, before you had to stop.</div>
+            </div>
+            <ChoicePicker<RepsLeft> label="Reps left" options={LEFT_OPTIONS} value={repsLeft} onChange={setRepsLeft} />
+            {repsLeft && !weighted.length ? <p className="text-[15px]">{LEFT_TIP[repsLeft]}</p> : null}
+          </section>
+        ) : null}
+
+        {weighted.length ? (
+          <Group title="Weights next time" footer="Change a weight if your dumbbells don’t have it.">
+            {weighted.map(({ id, kg, next }) => (
+              <Row key={id} label={LADDERS[id]?.name ?? id} sub={`Today ${kg.toLocaleString('nl-NL')} kg${LADDERS[id]?.weight?.perHand ? ' in each hand' : ''}`}>
+                <span className="flex items-center gap-1">
+                  <NumberField className="field-input !w-[56px] !flex-none text-right" value={next} onChange={(value) => setTypedWeights((current) => ({ ...current, [id]: value }))} label={`${LADDERS[id]?.name ?? id}, kg next time`} decimals={1} />
+                  <span className="text-ink-2">kg</span>
+                </span>
+              </Row>
+            ))}
           </Group>
         ) : null}
 

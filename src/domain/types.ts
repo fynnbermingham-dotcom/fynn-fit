@@ -272,6 +272,8 @@ export interface ExerciseResult {
   /** The target as shown, such as "15-20". */
   target: string;
   topOfRange: boolean;
+  /** With dumbbells, in each hand where two are used. */
+  weightKg?: number;
 }
 
 /** How hard a session really felt. */
@@ -379,7 +381,7 @@ export interface ClubFeedback {
   went?: 'good' | 'okay' | 'bad';
 }
 
-/** Current level on each strength progression ladder. */
+/** Current level on each strength progression ladder, or the weight in kg of an exercise with dumbbells. */
 export type Progression = Record<string, number>;
 
 export interface TimeWindow {

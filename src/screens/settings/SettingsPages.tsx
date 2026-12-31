@@ -398,6 +398,12 @@ export function PlanSettingsPage() {
         </FieldRow>
       </Group>
 
+      <Group title="Dumbbells" footer="With dumbbells, strength training uses squats, deadlifts, rows and a carry with weights. After each training the app suggests the weight for next time. Buying them? Take a pair you can adjust from about 2 to 20 kg each, in steps of 1 or 2 kg.">
+        <Row label="I have dumbbells">
+          <Switch checked={prefs.equipment.includes('dumbbells')} onChange={(on) => update((current) => ({ ...current, equipment: [...current.equipment.filter((item) => item !== 'dumbbells'), ...(on ? (['dumbbells'] as const) : [])] }))} label="I have dumbbells" />
+        </Row>
+      </Group>
+
       <Group title="Club rowing" footer="Club days are never planned over; a hard club session makes the next quality day lighter.">
         <div className="chips chips--wrap px-4 py-3">
           {([1, 2, 3, 4, 5, 6, 7] as const).map((day) => {

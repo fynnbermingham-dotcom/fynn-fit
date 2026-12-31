@@ -12,6 +12,7 @@
  */
 import { changesSinceTest, findPattern, isHardFeel, judgeSession, paceShift, qualityChange, shortenWorkout, votesFor, type ChangeReason, type QualityChange } from './adapt';
 import { addDays, daysBetween, formatDayMonth, parseISODate, startOfWeek, weekdayName, weekdayOf } from './dates';
+import { STRENGTH_DAY } from './exercises';
 import { DEFAULT_TWO_K_SPLIT } from './workout';
 import {
   buildTemplate,
@@ -228,6 +229,7 @@ export interface StrengthToday {
   /** Very sore: the exercises that load these parts are left out. */
   sore?: readonly SoreArea[];
   lighter?: boolean;
+  dumbbells?: boolean;
 }
 
 /** Thursday: strength circuit, then easy erg. */
@@ -237,7 +239,7 @@ export function strengthEasySession(
   progression: Progression,
   split = DEFAULT_TWO_K_SPLIT,
   short = false,
-  { sore = [], lighter = false }: StrengthToday = {},
+  { sore = [], lighter = false, dumbbells = false }: StrengthToday = {},
 ): WorkoutTemplate {
   const light = week === 4;
   const fewer = short || light || lighter;
@@ -245,25 +247,26 @@ export function strengthEasySession(
   const finisherRounds = fewer ? 1 : 2;
   const easyMinutes = short ? 12 : 25;
   const skip = new Set(sore.flatMap((area) => LOADS[area]));
-  const steps = (ids: string[]) => ids.filter((id) => !skip.has(id)).map((id) => ladderStep(id, progression));
-  const circuit = steps(['push', 'row', 'split-squat', 'hinge']);
-  const finisher = steps(['pull-apart', 'side-plank']);
+  const exercises = STRENGTH_DAY[dumbbells ? 'dumbbells' : 'body'];
+  const steps = (ids: readonly string[]) => ids.filter((id) => !skip.has(id)).map((id) => ladderStep(id, progression));
+  const circuit = steps(exercises.circuit);
+  const finisher = steps(exercises.finisher);
   return buildTemplate(
     {
-      id: `plan-strength-${season}-w${week}${lighter ? '-lighter' : ''}${sore.map((area) => `-no-${area}`).join('')}${short ? '-short' : ''}`,
+      id: `plan-strength-${season}-w${week}-${dumbbells ? 'db' : 'body'}${lighter ? '-lighter' : ''}${sore.map((area) => `-no-${area}`).join('')}${short ? '-short' : ''}`,
       title: short ? 'Short strength + easy erg' : 'Strength + easy erg',
       summary: `${circuit.length ? rounds : finisherRounds} ${circuit.length || finisherRounds > 1 ? 'rounds' : 'round'} of strength, then ${easyMinutes}′ zone 2`,
       description:
-        'Stop each set 2 to 3 reps before failure.',
+        'Stop each set 2 to 3 reps before failure. Stop an exercise straight away when something hurts.',
       modality: 'calisthenics',
       modalities: ['calisthenics', 'erg'],
       intensity: 'moderate',
       focus: ['strength', 'aerobic', 'full-body'],
       muscleGroups: ['chest', 'back', 'shoulders', 'legs', 'glutes', 'core'],
-      equipment: ['mat', 'bands', 'chair'],
+      equipment: dumbbells ? ['mat', 'chair', 'dumbbells'] : ['mat', 'bands', 'chair'],
       blocks: [
         ...(circuit.length ? [{ title: 'Strength circuit', rounds, restBetweenRoundsSec: 60, steps: circuit }] : []),
-        ...(finisher.length ? [{ title: 'Shoulders and core', rounds: finisherRounds, restBetweenRoundsSec: 30, steps: finisher }] : []),
+        ...(finisher.length ? [{ title: 'Core and calves', rounds: finisherRounds, restBetweenRoundsSec: 30, steps: finisher }] : []),
         { title: 'Easy erg', steps: [row(easyMinutes, 'zone2', [18, 20], 'Zone 2 row')] },
       ],
       source: 'plan',
@@ -398,11 +401,11 @@ export function planSessionById(id: string, progression: Progression, split: num
   if (id === 'plan-brisk-45') return briskSession(split);
   const easy = /^plan-easy-(30|45|60)$/.exec(id);
   if (easy) return easySession(Number(easy[1]) as 30 | 45 | 60, split);
-  const match = /^plan-(quality|strength)-(winter|preseason|summer)-w([1-4])(-short)?$/.exec(id);
+  const match = /^plan-(quality|strength)-(winter|preseason|summer)-w([1-4])(?:-(body|db))?(-short)?$/.exec(id);
   if (match) {
     const season = match[2] as Season;
     const week = Number(match[3]) as CycleWeek;
-    return match[1] === 'quality' ? qualitySession(season, week, split) : strengthEasySession(season, week, progression, split, Boolean(match[4]));
+    return match[1] === 'quality' ? qualitySession(season, week, split) : strengthEasySession(season, week, progression, split, Boolean(match[5]), { dumbbells: match[4] === 'db' });
   }
   const short = /^plan-quality-short-(winter|preseason|summer)$/.exec(id);
   return short ? shortQualitySession(short[1] as Season, split) : undefined;
@@ -762,13 +765,15 @@ export function restText(health: Health | undefined): string {
   return 'No training today.';
 }
 
+const hasDumbbells = (inputs: PlanInputs) => inputs.prefs.equipment.includes('dumbbells');
+
 /** The version for a short free slot, or undefined when the workout is short already. */
 export function shortVersion(inputs: PlanInputs, plan: DayPlan): WorkoutTemplate | undefined {
   const { template, twoKSplitSec: split } = plan;
   if (template?.plan?.role === 'easy') return plan.role === 'club' ? undefined : easySession(30, split);
   if (template?.plan?.role === 'strength-easy') {
     const ready = readinessFor(inputs.readiness, plan.date);
-    return strengthEasySession(plan.season, plan.cycleWeek, inputs.progression, split, true, { sore: soreAreas(ready, 2), lighter: dayLoad(ready, 'strength') === 'lighter' || strengthLongAgo(inputs, plan.date) });
+    return strengthEasySession(plan.season, plan.cycleWeek, inputs.progression, split, true, { sore: soreAreas(ready, 2), lighter: dayLoad(ready, 'strength') === 'lighter' || strengthLongAgo(inputs, plan.date), dumbbells: hasDumbbells(inputs) });
   }
   return template?.intensity === 'hard' || template?.intensity === 'max' ? shortQualitySession(plan.season, split) : undefined;
 }
@@ -832,7 +837,7 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
   }
 
   if (change) {
-    const original = role === 'quality' ? originalQuality(inputs, date, split) : strengthEasySession(season, cycleWeek, inputs.progression, split);
+    const original = role === 'quality' ? originalQuality(inputs, date, split) : strengthEasySession(season, cycleWeek, inputs.progression, split, false, { dumbbells: hasDumbbells(inputs) });
     const adapted = easySession(45, split);
     base.change = { ...change, kind: 'easy', kept, original, adapted };
     if (!kept) {
@@ -893,7 +898,7 @@ export function planDay(inputs: PlanInputs, date: ISODate): DayPlan {
   if (role === 'strength-easy') {
     const sore = soreAreas(ready, 2);
     const longAgo = strengthLongAgo(inputs, date);
-    base.template = strengthEasySession(season, cycleWeek, inputs.progression, split, false, { sore, lighter: load === 'lighter' || longAgo });
+    base.template = strengthEasySession(season, cycleWeek, inputs.progression, split, false, { sore, lighter: load === 'lighter' || longAgo, dumbbells: hasDumbbells(inputs) });
     if (sore.length || load === 'lighter') base.template = byCheck(base.template);
     if (!base.template.blocks.some((block) => block.steps.some((step) => step.kind === 'exercise'))) base.template = readinessEasySession(split);
     if (sore.length || load === 'lighter') {
