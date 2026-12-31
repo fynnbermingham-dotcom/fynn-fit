@@ -26,6 +26,9 @@ Google Calendar. (Dutch *hoes*: a cover, such as the one over a boat.)
   shoulder exercises such as push-ups and rows, and dumbbells. Every exercise says what to avoid and how to make it
   easier. Afterwards you say how many reps you had left, and the app sets the
   weight for next time. The exercises are in `src/domain/exercises.ts`.
+- **Two hours on Thursday evening**, when you want: easy rowing in four
+  parts instead of the normal workout. Not in easy or light weeks, or when the daily check
+  says to do less.
 - **No club rowing** on a club day: 60 easy minutes on the erg at home, or 45 a
   bit faster.
 - **Log**: sessions, charts, 2k tests and paces.

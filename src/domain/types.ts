@@ -345,6 +345,8 @@ export interface Readiness {
   noClub?: boolean;
   /** The shorter, slightly faster home erg instead of the long easy one. */
   shortErg?: boolean;
+  /** Two hours in the evening instead of the normal strength day. */
+  longEvening?: boolean;
   updatedAt: ISODateTime;
 }
 

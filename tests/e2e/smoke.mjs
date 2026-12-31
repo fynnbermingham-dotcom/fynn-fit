@@ -210,6 +210,22 @@ await step('stop without logging', async () => {
   await closeOverlays();
 });
 
+await step('two hours on Thursday evening', async () => {
+  await page.getByRole('button', { name: /^Thursday/ }).click();
+  await page.getByRole('button', { name: 'Evening free? Row 2 easy hours' }).click();
+  await page.locator('.board__title').filter({ hasText: 'Two-hour evening' }).waitFor();
+  await page.getByText(/19:|18:/).first().waitFor();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/two-hours.png` });
+  await page.locator('.board').first().click();
+  await top().getByText('Long easy erg').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/two-hours-steps.png` });
+  await closeOverlays();
+  await page.getByRole('button', { name: 'Back to the normal workout' }).click();
+  await page.locator('.board__title').filter({ hasText: 'Strength' }).waitFor();
+});
+
 await step('shoulder exercises come back in steps, then dumbbells', async () => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await top().getByText('Training plan').click();
@@ -277,6 +293,19 @@ await step('a planned workout follows the choice', async () => {
   await page.locator('.board__line').filter({ hasText: '4 × 8 min' }).waitFor();
   await page.getByRole('button', { name: 'Use the shorter one' }).click();
   await page.locator('.board__line').filter({ hasText: '4 × 7 min' }).waitFor();
+  await page.getByRole('button', { name: 'Back to today' }).click();
+});
+
+await step('a planned Thursday moves to the evening and back', async () => {
+  await tab('Week');
+  await page.locator('.week-row').nth(3).click();
+  await page.getByRole('button', { name: 'Evening free? Row 2 easy hours' }).click();
+  await page.locator('.board__title').filter({ hasText: 'Two-hour evening' }).waitFor();
+  await page.getByText(/^Moved to 19:30.21:30/).waitFor();
+  await page.screenshot({ path: `${OUT}/two-hours-planned.png` });
+  await page.getByRole('button', { name: 'Back to the normal workout' }).click();
+  await page.locator('.board__title').filter({ hasText: 'Strength' }).waitFor();
+  await page.getByText(/^Moved to 06:/).waitFor();
   await page.getByRole('button', { name: 'Back to today' }).click();
 });
 

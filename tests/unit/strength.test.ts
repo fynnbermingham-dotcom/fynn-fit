@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { plannedWork } from '@/domain/adapt';
 import { defaultPreferences } from '@/domain/defaults';
 import { LADDERS, nextSet, STRENGTH_DAY, todaysSet, type StrengthKind } from '@/domain/exercises';
-import { planDay, planSessionById, strengthEasySession } from '@/domain/plan';
+import { longEveningSession, planDay, planSessionById, strengthEasySession, type PlanInputs } from '@/domain/plan';
 import { LOADS } from '@/domain/readiness';
-import type { CompletedSession } from '@/domain/types';
+import { templateDurationSec } from '@/domain/workout';
+import type { CompletedSession, Readiness } from '@/domain/types';
 
 const all = (kind: StrengthKind) => [...STRENGTH_DAY[kind].parts.flatMap((part) => part.exercises), ...STRENGTH_DAY[kind].finisher];
 const KINDS = Object.keys(STRENGTH_DAY) as StrengthKind[];
@@ -46,6 +48,28 @@ describe('strength exercises', () => {
     const day = (date: string, sore = {}) => planDay({ prefs, sessions: [], tests: [{ id: 't', date: '2026-09-01', kind: '2k', timeSec: 471, meters: 2000, twoKSplitSec: 117.75 }], readiness: [{ date, poorSleep: false, ill: false, asthma: false, updatedAt: '', sore }], progression: {} }, date).template;
     expect(day('2026-12-24', { legs: 2 })?.id).toBe('plan-readiness-easy');
     expect(day('2026-12-22')?.plan?.role).toBe('quality');
+  });
+
+  it('makes Thursday two hours when asked, but never on a day that should be lighter', () => {
+    const long = longEveningSession();
+    expect(templateDurationSec(long)).toBe(120 * 60);
+    expect(planSessionById(long.id, {}, 117.75)).toEqual(long);
+    expect(plannedWork(long, 117.75)).toMatchObject({ type: 'easy', pieces: 1, pieceSec: 88 * 60, counts: false });
+    const prefs = defaultPreferences('2026-12-14');
+    const thursday = (extra: Partial<Readiness> = {}, date = '2026-12-24', inputs: Partial<PlanInputs> = {}) => {
+      const day = planDay({ prefs, sessions: [], tests: [], readiness: [{ date, poorSleep: false, ill: false, asthma: false, updatedAt: '', longEvening: true, ...extra }], progression: {}, ...inputs }, date);
+      return [day.long, day.template?.title];
+    };
+    expect(thursday()).toEqual(['chosen', 'Two-hour evening']);
+    expect(thursday({ longEvening: false })).toEqual(['offered', 'Strength + easy erg']);
+    expect(thursday({ tags: ['tired'], poorSleep: true })).toEqual([undefined, 'Strength + easy erg']);
+    expect(thursday({ sore: { legs: 2 } })[0]).toBeUndefined();
+    expect(thursday({ ill: true })[0]).toBeUndefined();
+    // A light week, a race on Sunday and a hard Friday.
+    expect(thursday({}, '2027-01-07')[0]).toBeUndefined();
+    expect(thursday({}, '2026-12-24', { raceDates: new Set(['2026-12-27']) })[0]).toBeUndefined();
+    const friday = { date: '2026-12-18', startedAtMs: 0, modality: 'club', feel: 'hard', durationMin: 90 } as CompletedSession;
+    expect(thursday({}, '2026-12-24', { sessions: [friday] })).toEqual([undefined, 'Easy erg']);
   });
 
   it('reads the stored set, and it never changes the exercise', () => {
